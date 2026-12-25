@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DOGEY — DOGE. But it pays.</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%23C2A633'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Black,sans-serif' font-size='38' font-weight='900' fill='%23fff'%3E%C3%90%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        /* ---- Landing-specific ---- */
+        .landing-hero {
+            text-align: center;
+            padding: 80px 16px 60px;
+            position: relative;
+            overflow: hidden;
+        }
+        .landing-hero::before {
+            content: '';
+            position: absolute;
+            top: -50%; left: 50%;
+            transform: translateX(-50%);
+            width: 600px; height: 600px;
+            background: radial-gradient(circle, rgba(194,166,51,0.15) 0%, transparent 70%);
+            pointer-events: none;
+        }
+        .landing-hero-inner { position: relative; z-index: 1; }
+        .landing-logo {
+            width: 80px; height: 80px;
+            margin: 0 auto 24px;
+        }
+        .landing-hero h1 {
+            font-size: 2.6rem;
+            font-weight: 800;
+            letter-spacing: -1px;
+            margin-bottom: 16px;
+            line-height: 1.05;
+        }
+        .landing-hero h1 .gold { color: var(--gold); }
+        .landing-hero .sub {
+            font-size: 1.15rem;
+            color: var(--text-secondary);
+            max-width: 520px;
+            margin: 0 auto 32px;
+            line-height: 1.6;
+        }
+        .landing-hero .cta-row {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        @media (max-width: 480px) {
+            .landing-hero { padding: 60px 16px 40px; }
+            .landing-hero h1 { font-size: 2rem; }
+            .landing-hero .sub { font-size: 1rem; }
+        }
+
+        .feature-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+            margin-top: 32px;
+        }
+        @media (min-width: 768px) {
+            .feature-grid { grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        }
+        .feature-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 28px 24px;
+            text-align: center;
+        }
+        .feature-card .icon-circle {
+            width: 56px; height: 56px;
+            margin: 0 auto 16px;
+            background: rgba(194,166,51,0.12);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--gold);
+        }
+        .feature-card h3 { font-size: 1.1rem; margin-bottom: 8px; }
+        .feature-card p { font-size: 0.92rem; color: var(--text-secondary); line-height: 1.6; }
+
+        .pool-preview {
+            background: linear-gradient(135deg, var(--bg-card) 0%, #1a1e24 100%);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 32px 24px;
+            margin-top: 48px;
+            text-align: center;
+        }
+        .pool-preview .stat {
+            font-family: var(--mono);
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: var(--gold);
+            line-height: 1;
+        }
+        .pool-preview .stat-label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 6px;
+        }
+        .pool-stats-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin-top: 24px;
+        }
+        @media (max-width: 480px) {
+            .pool-preview .stat { font-size: 1.6rem; }
+        }
+
+        .section { padding: 48px 0; }
+        .section-header { text-align: center; margin-bottom: 32px; }
+        .section-header h2 { font-size: 1.8rem; font-weight: 700; margin-bottom: 8px; }
+        .section-header p { color: var(--text-secondary); max-width: 500px; margin: 0 auto; }
+
+        .footer {
+            border-top: 1px solid var(--border);
+            padding: 32px 0;
+            margin-top: 64px;
+            text-align: center;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+        .footer a { color: var(--text-secondary); }
+        .footer a:hover { color: var(--gold); }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <header class="header">
+        <div class="container header-inner">
+            <a href="index.html" class="header-logo">
+                <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="32" cy="32" r="32" fill="#C2A633"/>
+                    <text x="32" y="45" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="38" font-weight="900" fill="#ffffff">Ð</text>
+                </svg>
+                <span>DOGEY</span>
+            </a>
+            <div class="ticker" id="ticker"></div>
+            <div class="header-actions">
+                <a href="login.html" class="btn btn-secondary btn-sm">Sign In</a>
+                <a href="login.html?mode=signup" class="btn btn-primary btn-sm">Get Started</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hero -->
+    <section class="landing-hero">
+        <div class="container landing-hero-inner">
+            <div class="landing-logo">
+                <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="32" cy="32" r="32" fill="#C2A633"/>
+                    <text x="32" y="45" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="38" font-weight="900" fill="#ffffff">Ð</text>
+                </svg>
+            </div>
+            <h1>DOGE. <span class="gold">But it pays.</span></h1>
+            <p class="sub">Put your DOGE to work. The DOGEY Pool grows every day — and so does your balance.</p>
+            <div class="cta-row">
+                <a href="login.html?mode=signup" class="btn btn-primary btn-lg">Start Earning</a>
+                <a href="#pool" class="btn btn-secondary btn-lg">See the Pool</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section">
+        <div class="container">
+            <div class="section-header">
+                <h2>Why DOGEY?</h2>
+                <p>The simplest way to make your crypto earn.</p>
+            </div>
+            <div class="feature-grid">
+                <div class="feature-card">
+                    <div class="icon-circle">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/>
+                            <polyline points="17 6 23 6 23 12"/>
+                        </svg>
+                    </div>
+                    <h3>Daily Profits</h3>
+                    <p>The pool grows every day. Your balance grows with it. Watch it tick live.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="icon-circle">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"/>
+                            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+                            <line x1="12" y1="17" x2="12.01" y2="17"/>
+                        </svg>
+                    </div>
+                    <h3>DOGE + BTC. Zero Networks.</h3>
+                    <p>Deposit in DOGE or BTC. No network pickers. No confusion.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="icon-circle">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="2" y="7" width="20" height="14" rx="2"/>
+                            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
+                        </svg>
+                    </div>
+                    <h3>Withdraw Anytime</h3>
+                    <p>Hit 1000 USDT and your coins are yours. Withdraw in DOGE or BTC.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pool preview -->
+    <section class="section" id="pool">
+        <div class="container">
+            <div class="pool-preview">
+                <div class="stat" id="pool-total">—</div>
+                <div class="stat-label">Total Pool Size (USDT)</div>
+                <div class="pool-stats-row">
+                    <div>
+                        <div class="stat" id="pool-cycle">—</div>
+                        <div class="stat-label">Cycles</div>
+                    </div>
+                    <div>
+                        <div class="stat" id="pool-today">—</div>
+                        <div class="stat-label">Today</div>
+                    </div>
+                    <div>
+                        <div class="stat" id="pool-profitable">—</div>
+                        <div class="stat-label">Profitable Days</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <p>
+                <a href="terms.html">Terms</a> · 
+                <a href="support.html">Support</a> · 
+                <a href="mailto:support@dogey.xyz">support@dogey.xyz</a>
+            </p>
+            <p style="margin-top: 8px;">© 2026 DOGEY. DOGE. But it pays.</p>
+        </div>
+    </footer>
+
+    <script type="module">
+        import { CONFIG } from './js/config.js';
+        import { subscribePrices } from './js/prices.js';
+        import { getPool, getPoolHistory } from './js/pool.js';
+        import { fmtUsdt, fmtPct } from './js/format.js';
+
+        // Live ticker
+        subscribePrices((prices) => {
+            const ticker = document.getElementById('ticker');
+            if (!ticker) return;
+            ticker.innerHTML = `
+                <div class="ticker-item">
+                    <span class="label">DOGE</span>
+                    <span class="price">$${(prices.doge || 0).toFixed(4)}</span>
+                </div>
+                <div class="ticker-item">
+                    <span class="label">BTC</span>
+                    <span class="price">$${(prices.btc || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })}</span>
+                </div>
+            `;
+        }, 5000);
+
+        // Load pool stats
+        async function loadPoolStats() {
+            try {
+                const pool = await getPool();
+                const history = await getPoolHistory(28);
+                const profitableDays = history.filter(h => h.growth_pct > 0).length;
+
+                document.getElementById('pool-total').textContent = fmtUsdt(pool.total_usdt);
+                document.getElementById('pool-cycle').textContent = pool.cycle_number;
+                const todayEl = document.getElementById('pool-today');
+                todayEl.textContent = fmtPct(pool.today_growth_pct);
+                todayEl.style.color = pool.today_growth_pct >= 0 ? 'var(--green)' : 'var(--red)';
+                document.getElementById('pool-profitable').textContent = `${profitableDays}/${history.length}`;
+            } catch (e) {
+                console.error('Pool load failed:', e);
+            }
+        }
+        loadPoolStats();
+    </script>
+</body>
+</html>
