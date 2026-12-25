@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Home | DOGEY</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%23C2A633'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Black,sans-serif' font-size='38' font-weight='900' fill='%23fff'%3E%C3%90%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header></header>
+    <main class="container" style="padding: 24px 16px 100px;">
+        <div id="bonus-banner" class="card" style="margin-bottom: 16px; border-color: var(--gold); display: none;">
+            <div class="flex-between" style="gap: 12px; flex-wrap: wrap;">
+                <div>
+                    <h3 style="color: var(--gold); margin-bottom: 4px;">Unlock your $10 welcome bonus</h3>
+                    <p class="text-2" style="font-size: 0.85rem;">Takes 60 seconds. No KYC. Just a quick verify.</p>
+                </div>
+                <a href="verify.html" class="btn btn-primary btn-sm">Verify now →</a>
+            </div>
+        </div>
+
+        <section class="balance-hero">
+            <div class="label">Your Balance</div>
+            <div class="value mono" id="balance-value">0.00<span class="currency">USDT</span></div>
+            <div class="sub" id="balance-sub">Loading...</div>
+        </section>
+
+        <div class="grid grid-2" style="margin-bottom: 16px;">
+            <a href="deposit.html" class="card card-hover flex-col" style="gap: 8px;">
+                <div class="flex-between">
+                    <span style="font-weight: 600;">Deposit</span>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2">
+                        <line x1="12" y1="5" x2="12" y2="19"/>
+                        <polyline points="19 12 12 19 5 12"/>
+                    </svg>
+                </div>
+                <span class="text-2" style="font-size: 0.8rem;">Add DOGE or BTC</span>
+            </a>
+            <a href="withdraw.html" class="card card-hover flex-col" style="gap: 8px;">
+                <div class="flex-between">
+                    <span style="font-weight: 600;">Withdraw</span>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2">
+                        <line x1="12" y1="19" x2="12" y2="5"/>
+                        <polyline points="5 12 12 5 19 12"/>
+                    </svg>
+                </div>
+                <span class="text-2" style="font-size: 0.8rem;">Min 1,000 USDT</span>
+            </a>
+        </div>
+
+        <div class="pool-card" style="margin-bottom: 16px;">
+            <div class="flex-between" style="margin-bottom: 12px;">
+                <span style="font-weight: 600;">DOGEY Pool</span>
+                <span class="badge badge-confirmed" id="pool-cycle-badge">Cycle —</span>
+            </div>
+            <div class="flex-between" style="align-items: flex-end;">
+                <div>
+                    <div class="text-2" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px;">Today's Growth</div>
+                    <div class="pct" id="pool-today">—</div>
+                </div>
+                <div style="text-align: right;">
+                    <div class="text-2" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px;">Pool Size</div>
+                    <div class="mono" style="font-size: 1.1rem;" id="pool-total">—</div>
+                </div>
+            </div>
+        </div>
+
+        <section style="margin-top: 24px;">
+            <div class="flex-between" style="margin-bottom: 12px;">
+                <h3 style="font-size: 1.1rem;">Recent Activity</h3>
+                <a href="transactions.html" class="text-2" style="font-size: 0.85rem;">View all →</a>
+            </div>
+            <div id="recent-tx" class="card" style="padding: 0;">
+                <div class="loading">Loading...</div>
+            </div>
+        </section>
+    </main>
+
+    <script type="module" src="js/dashboard.js"></script>
+</body>
+</html>
