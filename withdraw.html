@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Withdraw | DOGEY</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%23C2A633'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Black,sans-serif' font-size='38' font-weight='900' fill='%23fff'%3E%C3%90%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header></header>
+    <main class="container" style="padding: 24px 16px 100px; max-width: 560px;">
+        <a href="home.html" class="btn btn-ghost btn-sm" style="margin-bottom: 12px;">← Back</a>
+        <h1 style="font-size: 1.8rem; margin-bottom: 4px;">Withdraw</h1>
+        <p class="text-2" style="margin-bottom: 24px;">Cash out to your DOGE or BTC wallet.</p>
+
+        <div id="threshold-locked" class="card hidden" style="text-align: center;">
+            <div style="font-size: 2.5rem; margin-bottom: 12px;">🔒</div>
+            <h3 style="margin-bottom: 8px;">Withdrawals unlock at 1,000 USDT</h3>
+            <p class="text-2" style="margin-bottom: 4px;">You have <span class="mono" style="color: var(--gold);" id="locked-balance">0.00</span> USDT.</p>
+            <p class="text-2" style="font-size: 0.85rem; margin-bottom: 20px;">Keep earning in the pool to unlock withdrawals.</p>
+            <a href="home.html" class="btn btn-primary btn-full">Back to Home</a>
+        </div>
+
+        <div id="withdraw-form" class="card hidden">
+            <div class="card" style="background: var(--bg-input); border: none; padding: 12px; margin-bottom: 16px;">
+                <div class="text-2" style="font-size: 0.8rem;">Available Balance</div>
+                <div class="mono" style="font-size: 1.4rem; font-weight: 700;" id="available-balance">0.00 USDT</div>
+            </div>
+
+            <div class="form-group">
+                <label for="wd-amount">Withdraw amount (USDT)</label>
+                <div class="input-suffix">
+                    <input type="number" id="wd-amount" placeholder="1000" min="1000" step="1" inputmode="decimal">
+                    <span class="suffix">USDT</span>
+                </div>
+                <p class="text-2" style="font-size: 0.75rem; margin-top: 4px;">Minimum: 1,000 USDT · Fee: 0.5%</p>
+            </div>
+
+            <div class="form-group">
+                <label>Choose a coin to receive</label>
+                <div class="chip-row" id="wd-coin-chips">
+                    <button type="button" class="chip active" data-coin="doge">
+                        <svg width="18" height="18" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#C2A633"/><text x="32" y="45" text-anchor="middle" font-family="Arial Black,sans-serif" font-size="38" font-weight="900" fill="#fff">Ð</text></svg>
+                        DOGE
+                    </button>
+                    <button type="button" class="chip" data-coin="btc">
+                        <svg width="18" height="18" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#F7931A"/><text x="32" y="45" text-anchor="middle" font-family="Arial Black,sans-serif" font-size="38" font-weight="900" fill="#fff">₿</text></svg>
+                        BTC
+                    </button>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="wd-address">Your wallet address</label>
+                <input type="text" id="wd-address" class="mono" placeholder="Your DOGE or BTC address" autocomplete="off">
+                <p class="text-2" style="font-size: 0.75rem; margin-top: 4px;" id="addr-hint">Paste your DOGE address (starts with D)</p>
+            </div>
+
+            <div class="card" style="background: var(--bg-input); border: none; padding: 12px; margin-bottom: 16px;">
+                <div class="flex-between" style="font-size: 0.85rem; margin-bottom: 4px;">
+                    <span class="text-2">You will receive</span>
+                    <span class="mono" id="you-receive">—</span>
+                </div>
+                <div class="flex-between" style="font-size: 0.85rem; margin-bottom: 4px;">
+                    <span class="text-2">Fee (0.5%)</span>
+                    <span class="mono" id="fee-amount">—</span>
+                </div>
+                <div class="flex-between" style="font-size: 0.95rem; padding-top: 8px; border-top: 1px solid var(--border);">
+                    <span>Total deducted</span>
+                    <span class="mono" style="font-weight: 700;" id="total-deducted">—</span>
+                </div>
+            </div>
+
+            <button class="btn btn-primary btn-full btn-lg" id="withdraw-btn" disabled>Request Withdrawal</button>
+            <div id="wd-error" class="error-msg hidden"></div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { supabase, requireAuth, getProfile } from './js/supabase.js';
+        import { CONFIG } from './js/config.js';
+        import { getPrices } from './js/prices.js';
+        import { usdtToCoinWithdraw, fmtCoin, fmtUsdt, calculateWithdrawFee, calculateWithdrawTotal } from './js/format.js';
+        import { injectHeader } from './js/guard.js';
+
+        injectHeader();
+        const session = await requireAuth();
+        if (!session) throw new Error('Not authed');
+
+        const profile = await getProfile();
+        const balance = Number(profile.usdt_balance || 0);
+
+        if (balance < CONFIG.WITHDRAW_MIN_USDT) {
+            document.getElementById('threshold-locked').classList.remove('hidden');
+            document.getElementById('locked-balance').textContent = fmtUsdt(balance);
+            document.getElementById('withdraw-form').classList.add('hidden');
+        } else {
+            document.getElementById('withdraw-form').classList.remove('hidden');
+            document.getElementById('available-balance').textContent = `${fmtUsdt(balance)} USDT`;
+        }
+
+        const prices = await getPrices(true);
+        let selectedCoin = 'doge';
+
+        document.querySelectorAll('#wd-coin-chips .chip').forEach(chip => {
+            chip.onclick = () => {
+                document.querySelectorAll('#wd-coin-chips .chip').forEach(c => c.classList.remove('active'));
+                chip.classList.add('active');
+                selectedCoin = chip.dataset.coin;
+                document.getElementById('addr-hint').textContent = selectedCoin === 'doge'
+                    ? 'Paste your DOGE address (starts with D)'
+                    : 'Paste your BTC address (starts with 1, 3, or bc1)';
+                updatePreview();
+            };
+        });
+
+        const amountInput = document.getElementById('wd-amount');
+        const addrInput = document.getElementById('wd-address');
+        amountInput.oninput = updatePreview;
+        addrInput.oninput = updatePreview;
+
+        function updatePreview() {
+            const amount = parseFloat(amountInput.value) || 0;
+            const address = addrInput.value.trim();
+            const validAmount = amount >= CONFIG.WITHDRAW_MIN_USDT;
+            const validAddr = isValidAddress(address, selectedCoin);
+            const validFunds = amount + calculateWithdrawFee(amount) <= balance;
+
+            if (amount > 0) {
+                const price = selectedCoin === 'doge' ? prices.doge : prices.btc;
+                const coinReceive = usdtToCoinWithdraw(amount, price, selectedCoin);
+                document.getElementById('you-receive').textContent = `${fmtCoin(selectedCoin, coinReceive)} ${CONFIG.COIN_LABELS[selectedCoin]}`;
+                document.getElementById('fee-amount').textContent = `${fmtUsdt(calculateWithdrawFee(amount))} USDT`;
+                document.getElementById('total-deducted').textContent = `${fmtUsdt(calculateWithdrawTotal(amount))} USDT`;
+            } else {
+                document.getElementById('you-receive').textContent = '—';
+                document.getElementById('fee-amount').textContent = '—';
+                document.getElementById('total-deducted').textContent = '—';
+            }
+
+            document.getElementById('withdraw-btn').disabled = !(validAmount && validAddr && validFunds);
+        }
+
+        function isValidAddress(addr, coin) {
+            if (!addr) return false;
+            if (coin === 'doge') return /^D[5-9A-HJ-NP-U][1-9A-HJ-NP-Za-km-z]{32}$/.test(addr);
+            if (coin === 'btc') return /^(bc1[a-z0-9]{39,59}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/.test(addr);
+            return false;
+        }
+
+        document.getElementById('withdraw-btn').onclick = async () => {
+            const btn = document.getElementById('withdraw-btn');
+            const errEl = document.getElementById('wd-error');
+            errEl.classList.add('hidden');
+
+            const amount = parseFloat(amountInput.value);
+            const address = addrInput.value.trim();
+            const fee = calculateWithdrawFee(amount);
+            const total = amount + fee;
+
+            if (total > balance) {
+                errEl.textContent = 'Insufficient funds (including 0.5% fee).';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Submitting...';
+
+            try {
+                const price = selectedCoin === 'doge' ? prices.doge : prices.btc;
+                const coinAmount = usdtToCoinWithdraw(amount, price, selectedCoin);
+
+                // Insert pending withdrawal
+                const { error: txError } = await supabase.from('transactions').insert({
+                    user_id: session.user.id,
+                    type: 'withdraw',
+                    coin: selectedCoin,
+                    amount: coinAmount,
+                    usdt_value: amount,
+                    fee_usdt: fee,
+                    status: 'pending',
+                    address: address
+                });
+                if (txError) throw txError;
+
+                // Deduct balance immediately
+                const { error: balError } = await supabase
+                    .from('profiles')
+                    .update({ usdt_balance: balance - total })
+                    .eq('id', session.user.id);
+                if (balError) throw balError;
+
+                window.location.href = 'transactions.html';
+            } catch (e) {
+                errEl.textContent = e.message || 'Withdrawal request failed.';
+                errEl.classList.remove('hidden');
+                btn.disabled = false;
+                btn.textContent = 'Request Withdrawal';
+            }
+        };
+    </script>
+</body>
+</html>
