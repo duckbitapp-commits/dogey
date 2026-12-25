@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deposit | DOGEY</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%23C2A633'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Black,sans-serif' font-size='38' font-weight='900' fill='%23fff'%3E%C3%90%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header></header>
+    <main class="container" style="padding: 24px 16px 100px; max-width: 560px;">
+
+        <a href="home.html" class="btn btn-ghost btn-sm" style="margin-bottom: 12px;">← Back</a>
+        <h1 style="font-size: 1.8rem; margin-bottom: 4px;">Deposit</h1>
+        <p class="text-2" style="margin-bottom: 24px;">Add USDT to your balance. We'll show you exactly how much DOGE or BTC to send.</p>
+
+        <!-- Step 1 -->
+        <div id="step-1" class="card">
+            <div class="form-group">
+                <label for="usdt-amount">How much USDT do you want to deposit?</label>
+                <div class="input-suffix">
+                    <input type="number" id="usdt-amount" placeholder="50" min="1" step="1" inputmode="decimal">
+                    <span class="suffix">USDT</span>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Choose a coin to send</label>
+                <div class="chip-row" id="coin-chips">
+                    <button type="button" class="chip active" data-coin="doge">
+                        <svg width="18" height="18" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#C2A633"/><text x="32" y="45" text-anchor="middle" font-family="Arial Black,sans-serif" font-size="38" font-weight="900" fill="#fff">Ð</text></svg>
+                        DOGE
+                    </button>
+                    <button type="button" class="chip" data-coin="btc">
+                        <svg width="18" height="18" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#F7931A"/><text x="32" y="45" text-anchor="middle" font-family="Arial Black,sans-serif" font-size="38" font-weight="900" fill="#fff">₿</text></svg>
+                        BTC
+                    </button>
+                </div>
+            </div>
+
+            <div class="card" style="background: var(--bg-input); border: none; padding: 12px; margin-bottom: 16px;">
+                <div class="text-2" style="font-size: 0.85rem;">You'll send</div>
+                <div class="mono" style="font-size: 1.4rem; font-weight: 700; color: var(--gold);" id="you-will-send">—</div>
+            </div>
+
+            <button class="btn btn-primary btn-full btn-lg" id="continue-btn" disabled>Continue</button>
+            <div id="error-1" class="error-msg hidden"></div>
+        </div>
+
+        <!-- Step 2 -->
+        <div id="step-2" class="card hidden">
+            <h3 style="margin-bottom: 4px;">Send exactly this amount</h3>
+            <p class="text-2" style="font-size: 0.85rem; margin-bottom: 16px;">Sending a different amount may delay or lose your deposit.</p>
+
+            <div class="text-center" style="padding: 16px 0;">
+                <div class="mono" style="font-size: 1.6rem; font-weight: 700; color: var(--gold);" id="send-amount">—</div>
+                <div class="text-2" style="font-size: 0.85rem; margin-top: 4px;" id="send-usdt-equiv">—</div>
+            </div>
+
+            <div class="qr">
+                <img id="qr-img" alt="QR code" src="">
+            </div>
+
+            <div class="form-group" style="margin-top: 16px;">
+                <label>Wallet Address</label>
+                <div class="flex gap-8">
+                    <input type="text" id="wallet-address" class="input mono" readonly style="font-size: 0.85rem;">
+                    <button class="btn btn-secondary btn-sm" id="copy-addr">Copy</button>
+                </div>
+            </div>
+
+            <a id="open-wallet-btn" href="#" class="btn btn-secondary btn-full" style="margin-bottom: 12px;">Open in Wallet App</a>
+
+            <div class="form-group" style="margin-top: 16px;">
+                <label for="tx-hash">Transaction Hash (optional — speeds up confirmation)</label>
+                <input type="text" id="tx-hash" placeholder="Paste TxID here if you have it" autocomplete="off">
+            </div>
+
+            <button class="btn btn-primary btn-full btn-lg" id="submit-btn">I've sent it</button>
+            <button class="btn btn-ghost btn-full" id="back-btn" style="margin-top: 8px;">← Change amount</button>
+            <div id="error-2" class="error-msg hidden"></div>
+        </div>
+
+        <!-- Step 3 -->
+        <div id="step-3" class="card text-center hidden">
+            <div style="font-size: 3rem; color: var(--green);">✓</div>
+            <h3 style="margin: 16px 0 8px;">Deposit Submitted</h3>
+            <p class="text-2" style="margin-bottom: 24px;">Your deposit is pending review. You'll see it appear in your balance once confirmed.</p>
+            <a href="transactions.html" class="btn btn-secondary btn-full" style="margin-bottom: 8px;">View transactions</a>
+            <a href="home.html" class="btn btn-primary btn-full">Back to Home</a>
+        </div>
+
+    </main>
+
+    <script type="module">
+        import { supabase, requireAuth } from './js/supabase.js';
+        import { CONFIG } from './js/config.js';
+        import { getPrices } from './js/prices.js';
+        import { usdtToCoinDeposit, fmtCoin, fmtUsdt } from './js/format.js';
+        import { toast, copy } from './js/ui.js';
+        import { injectHeader } from './js/guard.js';
+
+        injectHeader();
+        const session = await requireAuth();
+        if (!session) throw new Error('Not authed');
+
+        let prices = { doge: 0, btc: 0, usdt: 1 };
+        let selectedCoin = 'doge';
+        let usdtAmount = 0;
+        let coinAmount = 0;
+        let settings = null;
+
+        // Load prices + settings
+        prices = await getPrices(true);
+        const { data: settingsData } = await supabase.from('settings').select('*').eq('id', 1).single();
+        settings = settingsData;
+
+        // Coin chips
+        document.querySelectorAll('#coin-chips .chip').forEach(chip => {
+            chip.onclick = () => {
+                document.querySelectorAll('#coin-chips .chip').forEach(c => c.classList.remove('active'));
+                chip.classList.add('active');
+                selectedCoin = chip.dataset.coin;
+                updatePreview();
+            };
+        });
+
+        // Input
+        const amountInput = document.getElementById('usdt-amount');
+        amountInput.oninput = updatePreview;
+
+        function updatePreview() {
+            const v = parseFloat(amountInput.value);
+            usdtAmount = isNaN(v) ? 0 : v;
+            if (usdtAmount <= 0) {
+                document.getElementById('you-will-send').textContent = '—';
+                document.getElementById('continue-btn').disabled = true;
+                return;
+            }
+            const price = selectedCoin === 'doge' ? prices.doge : prices.btc;
+            coinAmount = usdtToCoinDeposit(usdtAmount, price, selectedCoin);
+            document.getElementById('you-will-send').textContent = `${fmtCoin(selectedCoin, coinAmount)} ${CONFIG.COIN_LABELS[selectedCoin]}`;
+            document.getElementById('continue-btn').disabled = false;
+        }
+
+        // Continue → step 2
+        document.getElementById('continue-btn').onclick = () => {
+            if (usdtAmount < 1) {
+                showError('Minimum deposit is 1 USDT');
+                return;
+            }
+            const price = selectedCoin === 'doge' ? prices.doge : prices.btc;
+            if (!price || price <= 0) {
+                showError('Price unavailable. Please wait a moment and try again.');
+                return;
+            }
+            coinAmount = usdtToCoinDeposit(usdtAmount, price, selectedCoin);
+            const wallet = selectedCoin === 'doge' ? settings.wallet_doge : settings.wallet_btc;
+            const qr = selectedCoin === 'doge' ? settings.qr_doge : settings.qr_btc;
+
+            if (!wallet) {
+                showError('Deposit address not configured. Please contact support.');
+                return;
+            }
+
+            document.getElementById('send-amount').textContent = `${fmtCoin(selectedCoin, coinAmount)} ${CONFIG.COIN_LABELS[selectedCoin]}`;
+            document.getElementById('send-usdt-equiv').textContent = `≈ ${fmtUsdt(usdtAmount)} USDT`;
+            document.getElementById('wallet-address').value = wallet;
+            document.getElementById('qr-img').src = qr;
+            const uri = selectedCoin === 'doge' ? `dogecoin:${wallet}?amount=${coinAmount}` : `bitcoin:${wallet}?amount=${coinAmount}`;
+            document.getElementById('open-wallet-btn').href = uri;
+
+            document.getElementById('step-1').classList.add('hidden');
+            document.getElementById('step-2').classList.remove('hidden');
+            window.scrollTo(0, 0);
+        };
+
+        document.getElementById('copy-addr').onclick = () => {
+            copy(document.getElementById('wallet-address').value);
+        };
+
+        document.getElementById('back-btn').onclick = () => {
+            document.getElementById('step-2').classList.add('hidden');
+            document.getElementById('step-1').classList.remove('hidden');
+            window.scrollTo(0, 0);
+        };
+
+        // Submit → creates pending deposit
+        document.getElementById('submit-btn').onclick = async () => {
+            const btn = document.getElementById('submit-btn');
+            btn.disabled = true;
+            btn.textContent = 'Submitting...';
+            try {
+                const txHash = document.getElementById('tx-hash').value.trim() || null;
+                const { error } = await supabase.from('transactions').insert({
+                    user_id: session.user.id,
+                    type: 'deposit',
+                    coin: selectedCoin,
+                    amount: coinAmount,
+                    usdt_value: usdtAmount,
+                    fee_usdt: 0,
+                    status: 'pending',
+                    tx_hash: txHash
+                });
+                if (error) throw error;
+                document.getElementById('step-2').classList.add('hidden');
+                document.getElementById('step-3').classList.remove('hidden');
+                window.scrollTo(0, 0);
+            } catch (e) {
+                showError(e.message || 'Could not submit deposit.');
+                btn.disabled = false;
+                btn.textContent = "I've sent it";
+            }
+        };
+
+        function showError(msg) {
+            const el = document.getElementById('error-1');
+            const el2 = document.getElementById('error-2');
+            const target = document.getElementById('step-2').classList.contains('hidden') ? el : el2;
+            target.textContent = msg;
+            target.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
