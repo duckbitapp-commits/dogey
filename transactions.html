@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transactions | DOGEY</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%23C2A633'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Black,sans-serif' font-size='38' font-weight='900' fill='%23fff'%3E%C3%90%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header></header>
+    <main class="container" style="padding: 24px 16px 100px;">
+        <h1 style="font-size: 1.8rem; margin-bottom: 4px;">Transactions</h1>
+        <p class="text-2" style="margin-bottom: 24px;">Your complete history.</p>
+
+        <div class="chip-row" style="margin-bottom: 16px;" id="filters">
+            <button class="chip active" data-filter="all">All</button>
+            <button class="chip" data-filter="pending">Pending</button>
+            <button class="chip" data-filter="confirmed">Confirmed</button>
+            <button class="chip" data-filter="cancelled">Cancelled</button>
+        </div>
+
+        <div id="tx-list" class="card" style="padding: 0;">
+            <div class="loading">Loading...</div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { supabase, requireAuth } from './js/supabase.js';
+        import { CONFIG } from './js/config.js';
+        import { fmtCoin, fmtUsdt, fmtPct } from './js/format.js';
+        import { injectHeader } from './js/guard.js';
+        import { toast, confirmModal } from './js/ui.js';
+
+        injectHeader();
+        const session = await requireAuth();
+        if (!session) throw new Error('Not authed');
+
+        let currentFilter = 'all';
+
+        document.querySelectorAll('#filters .chip').forEach(chip => {
+            chip.onclick = () => {
+                document.querySelectorAll('#filters .chip').forEach(c => c.classList.remove('active'));
+                chip.classList.add('active');
+                currentFilter = chip.dataset.filter;
+                loadTx();
+            };
+        });
+
+        async function loadTx() {
+            const el = document.getElementById('tx-list');
+            el.innerHTML = '<div class="loading">Loading...</div>';
+
+            let query = supabase.from('transactions').select('*').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(200);
+            if (currentFilter !== 'all') query = query.eq('status', currentFilter);
+            const { data, error } = await query;
+            if (error) {
+                el.innerHTML = '<div class="error-msg" style="margin:16px;">Failed to load transactions.</div>';
+                return;
+            }
+            if (!data.length) {
+                el.innerHTML = '<div class="empty"><h3>No transactions yet</h3><p>Make your first deposit to get started.</p></div>';
+                return;
+            }
+
+            el.innerHTML = `<div class="table-wrap"><table class="table">
+                <thead><tr>
+                    <th>Type</th><th>Coin</th><th class="num">Amount</th><th class="num">USDT</th><th>Status</th><th>Date</th><th></th>
+                </tr></thead>
+                <tbody>
+                ${data.map(tx => `
+                    <tr>
+                        <td style="text-transform: capitalize;">${tx.type.replace('_',' ')}</td>
+                        <td class="sym">${tx.coin ? CONFIG.COIN_LABELS[tx.coin] : '—'}</td>
+                        <td class="num">${tx.coin ? fmtCoin(tx.coin, tx.amount) : '—'}</td>
+                        <td class="num">${fmtUsdt(tx.usdt_value)}</td>
+                        <td><span class="badge badge-${tx.status}">${tx.status}</span></td>
+                        <td>${new Date(tx.created_at).toLocaleDateString()}</td>
+                        <td>${tx.type === 'withdraw' && tx.status === 'pending' ? `<button class="btn btn-ghost btn-sm" data-cancel="${tx.id}" data-amount="${tx.usdt_value + (tx.fee_usdt||0)}">Cancel</button>` : ''}</td>
+                    </tr>
+                `).join('')}
+                </tbody>
+            </table></div>`;
+
+            // Wire cancel buttons
+            el.querySelectorAll('[data-cancel]').forEach(btn => {
+                btn.onclick = async () => {
+                    const txId = btn.dataset.cancel;
+                    const refund = parseFloat(btn.dataset.amount);
+                    const ok = await confirmModal({
+                        title: 'Cancel withdrawal?',
+                        message: `Refund ${fmtUsdt(refund)} USDT back to your balance?`,
+                        confirmText: 'Cancel withdrawal',
+                        cancelText: 'Keep it',
+                        danger: true
+                    });
+                    if (!ok) return;
+                    try {
+                        const { error: upErr } = await supabase.from('transactions').update({ status: 'cancelled', resolved_at: new Date().toISOString() }).eq('id', txId);
+                        if (upErr) throw upErr;
+                        const { data: prof } = await supabase.from('profiles').select('usdt_balance').eq('id', session.user.id).single();
+                        const newBal = Number(prof.usdt_balance) + refund;
+                        await supabase.from('profiles').update({ usdt_balance: newBal }).eq('id', session.user.id);
+                        toast('Withdrawal cancelled. Refunded.');
+                        loadTx();
+                    } catch (e) {
+                        toast(e.message || 'Cancel failed', 'error');
+                    }
+                };
+            });
+        }
+        loadTx();
+    </script>
+</body>
+</html>
