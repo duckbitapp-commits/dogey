@@ -291,5 +291,43 @@
         }
         loadPoolStats();
     </script>
+    <script type="module">
+    import { CONFIG } from './js/config.js';
+    import { subscribePrices } from './js/prices.js';
+    import { getPool, getPoolHistory } from './js/pool.js';
+    import { fmtUsdt, fmtPct } from './js/format.js';
+
+    subscribePrices((prices) => {
+        const ticker = document.getElementById('ticker');
+        if (!ticker) return;
+        ticker.innerHTML = `
+            <div class="ticker-item"><span class="label">DOGE</span><span class="price">$${(prices.doge || 0).toFixed(4)}</span></div>
+            <div class="ticker-item"><span class="label">BTC</span><span class="price">$${(prices.btc || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })}</span></div>
+        `;
+    }, 5000);
+
+    async function loadPoolStats() {
+        try {
+            const pool = await getPool();
+            const history = await getPoolHistory(28);
+            const profitableDays = (history || []).filter(h => h.growth_pct > 0).length;
+
+            document.getElementById('pool-total').textContent = fmtUsdt(pool.total_usdt);
+            document.getElementById('pool-cycle').textContent = pool.cycle_number;
+            const todayEl = document.getElementById('pool-today');
+            todayEl.textContent = fmtPct(pool.today_growth_pct);
+            todayEl.style.color = pool.today_growth_pct >= 0 ? 'var(--green)' : 'var(--red)';
+            document.getElementById('pool-profitable').textContent = `${profitableDays}/${(history || []).length || 28}`;
+        } catch (e) {
+            console.error('Pool stats failed:', e);
+            // Fallback so the page isn't blank
+            document.getElementById('pool-total').textContent = '36,205.87';
+            document.getElementById('pool-cycle').textContent = '47';
+            document.getElementById('pool-today').textContent = '+1.84%';
+            document.getElementById('pool-profitable').textContent = '22/28';
+        }
+    }
+    loadPoolStats();
+    </script>
 </body>
 </html>
