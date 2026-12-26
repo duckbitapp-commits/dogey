@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pool | DOGEY</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%23C2A633'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Black,sans-serif' font-size='38' font-weight='900' fill='%23fff'%3E%C3%90%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .pool-summary { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
+        @media (min-width: 600px) { .pool-summary { grid-template-columns: repeat(4, 1fr); } }
+        .pool-stat { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+        .pool-stat .v { font-family: var(--mono); font-size: 1.4rem; font-weight: 700; }
+        .pool-stat .l { font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px; }
+        #pool-chart { width: 100%; height: 260px; }
+        .trade-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+        .trade-row:last-child { border-bottom: none; }
+        @media (min-width: 600px) { .trade-row { grid-template-columns: auto 1fr 1fr 1fr 1fr auto; align-items: center; gap: 12px; } }
+        .trade-row .dir { font-size: 0.7rem; padding: 2px 8px; border-radius: 4px; font-weight: 600; text-transform: uppercase; }
+        .trade-row .dir.long { background: rgba(14, 203, 129, 0.15); color: var(--green); }
+        .trade-row .dir.short { background: rgba(246, 70, 93, 0.15); color: var(--red); }
+    </style>
+</head>
+<body>
+    <header></header>
+    <main class="container" style="padding: 24px 16px 100px;">
+        <h1 style="font-size: 1.8rem; margin-bottom: 4px;">DOGEY Pool</h1>
+        <p class="text-2" style="margin-bottom: 24px;">The pool grows every day. Everyone shares the profit.</p>
+
+        <div class="pool-summary" id="pool-summary">
+            <div class="pool-stat"><div class="v" id="s-total">—</div><div class="l">Total Pool (USDT)</div></div>
+            <div class="pool-stat"><div class="v" id="s-cycle">—</div><div class="l">Cycles</div></div>
+            <div class="pool-stat"><div class="v" id="s-today">—</div><div class="l">Today</div></div>
+            <div class="pool-stat"><div class="v" id="s-profitable">—</div><div class="l">Profitable Days</div></div>
+        </div>
+
+        <div class="card" style="margin-bottom: 24px;">
+            <h3 style="margin-bottom: 16px;">Pool Growth — 28 Days</h3>
+            <div id="pool-chart"></div>
+        </div>
+
+        <div class="card">
+            <div class="flex-between" style="margin-bottom: 16px;">
+                <h3>Recent Bot Trades</h3>
+                <span class="text-2" style="font-size: 0.8rem;">Last 50</span>
+            </div>
+            <div id="trades-list"><div class="loading">Loading...</div></div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { requireAuth } from './js/supabase.js';
+        import { getPool, getPoolHistory, getRecentTrades } from './js/pool.js';
+        import { fmtUsdt, fmtPct } from './js/format.js';
+        import { injectHeader } from './js/guard.js';
+
+        injectHeader();
+        await requireAuth();
+
+        // Load summary
+        const pool = await getPool();
+        const history = await getPoolHistory(28);
+        const profitable = history.filter(h => h.growth_pct > 0).length;
+
+        document.getElementById('s-total').textContent = fmtUsdt(pool.total_usdt);
+        document.getElementById('s-cycle').textContent = pool.cycle_number;
+        document.getElementById('s-today').textContent = fmtPct(pool.today_growth_pct);
+        document.getElementById('s-today').style.color = pool.today_growth_pct >= 0 ? 'var(--green)' : 'var(--red)';
+        document.getElementById('s-profitable').textContent = `${profitable}/${history.length}`;
+
+        // Chart
+        const chartContainer = document.getElementById('pool-chart');
+        const chart = LightweightCharts.createChart(chartContainer, {
+            width: chartContainer.clientWidth,
+            height: 260,
+            layout: { background: { color: '#1E2329' }, textColor: '#848E9C' },
+            grid: { vertLines: { color: '#2B3139' }, horzLines: { color: '#2B3139' } },
+            rightPriceScale: { borderColor: '#2B3139' },
+            timeScale: { borderColor: '#2B3139' }
+        });
+        const series = chart.addAreaSeries({
+            lineColor: '#C2A633',
+            topColor: 'rgba(194, 166, 51, 0.4)',
+            bottomColor: 'rgba(194, 166, 51, 0.02)',
+            lineWidth: 2
+        });
+        series.setData(history.map(h => ({ time: h.date, value: Number(h.total_usdt_after) })));
+        chart.timeScale().fitContent();
+        window.addEventListener('resize', () => chart.applyOptions({ width: chartContainer.clientWidth }));
+
+        // Trades
+        const trades = await getRecentTrades(50);
+        const tradesEl = document.getElementById('trades-list');
+        if (!trades.length) {
+            tradesEl.innerHTML = '<div class="empty"><p>No trades yet.</p></div>';
+        } else {
+            tradesEl.innerHTML = trades.map(t => {
+                const pnlClass = t.pnl_usdt >= 0 ? 'text-green' : 'text-red';
+                const pnlSign = t.pnl_usdt >= 0 ? '+' : '';
+                return `<div class="trade-row">
+                    <span class="dir ${t.direction}">${t.direction}</span>
+                    <span class="mono" style="font-weight: 600;">${t.pair}</span>
+                    <span class="mono text-2">${fmtUsdt(t.entry_price)}</span>
+                    <span class="mono text-2">${fmtUsdt(t.exit_price)}</span>
+                    <span class="mono ${pnlClass}">${pnlSign}${fmtUsdt(t.pnl_usdt)} USDT</span>
+                    <span class="mono ${pnlClass}" style="font-size: 0.78rem;">${fmtPct(t.pnl_pct)}</span>
+                </div>`;
+            }).join('');
+        }
+    </script>
+</body>
+</html>
