@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Support | DOGEY</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%23C2A633'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Black,sans-serif' font-size='38' font-weight='900' fill='%23fff'%3E%C3%90%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .editorial { max-width: 720px; margin: 0 auto; padding: 32px 16px 100px; }
+        .editorial h1 { font-size: 2rem; margin-bottom: 8px; }
+        .editorial .lead { color: var(--text-secondary); margin-bottom: 40px; }
+        .faq { border-bottom: 1px solid var(--border); padding: 20px 0; }
+        .faq h3 { font-size: 1.05rem; margin-bottom: 8px; }
+        .faq p { color: var(--text-secondary); font-size: 0.92rem; line-height: 1.7; }
+    </style>
+</head>
+<body>
+    <header></header>
+    <main class="editorial">
+        <h1>Support</h1>
+        <p class="lead">Everything you need to know about DOGEY.</p>
+
+        <div class="card" style="margin-bottom: 32px; background: var(--bg-card);">
+            <h3 style="margin-bottom: 8px;">Still need help?</h3>
+            <p class="text-2" style="margin-bottom: 16px; font-size: 0.9rem;">Email us and we'll reply within one business day.</p>
+            <a href="mailto:support@dogey.xyz" class="btn btn-primary">Email support</a>
+        </div>
+
+        <div class="faq"><h3>How do deposits work?</h3><p>You tell us how much USDT you want to add. We show you exactly how much DOGE or BTC to send and the wallet address. You send the coin, we verify it on the blockchain, and your balance is credited as USDT. No network pickers, no confusion.</p></div>
+        <div class="faq"><h3>How does the pool work?</h3><p>Every balance on DOGEY is automatically part of the DOGEY Pool. The pool grows daily through our trading bot's strategies. Profits are distributed proportionally — everyone shares the growth.</p></div>
+        <div class="faq"><h3>How do withdrawals work?</h3><p>Once you have 1,000 USDT, you can withdraw at any time. You enter the USDT amount, pick DOGE or BTC, and paste your wallet address. There's a 0.5% withdrawal fee. Withdrawals are reviewed and processed by our team within one business day.</p></div>
+        <div class="faq"><h3>Why is there a 1,000 USDT minimum?</h3><p>It keeps the platform focused on serious users and covers the processing costs of manual settlement. Keep earning in the pool — you'll get there.</p></div>
+        <div class="faq"><h3>Is my crypto safe?</h3><p>Your balance is stored in our secured custody. All transactions are logged. We never share your personal information. No KYC is required to use the platform.</p></div>
+        <div class="faq"><h3>How do I change my email or password?</h3><p>Email our support team at <a href="mailto:support@dogey.xyz" style="color: var(--gold);">support@dogey.xyz</a> and we'll handle the change for you.</p></div>
+    </main>
+
+    <script type="module">
+        import { injectHeader } from './js/guard.js';
+        injectHeader();
+    </script>
+</body>
+</html>
