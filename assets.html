@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Assets | DOGEY</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%23C2A633'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Black,sans-serif' font-size='38' font-weight='900' fill='%23fff'%3E%C3%90%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header></header>
+    <main class="container" style="padding: 24px 16px 100px; max-width: 720px;">
+        <h1 style="font-size: 1.8rem; margin-bottom: 4px;">Assets</h1>
+        <p class="text-2" style="margin-bottom: 24px;">Your holdings and pool share.</p>
+
+        <div class="balance-hero">
+            <div class="label">Total Value</div>
+            <div class="value mono" id="total-value">0.00<span class="currency">USDT</span></div>
+            <div class="sub" id="share-sub">Loading...</div>
+        </div>
+
+        <div class="card" style="margin-top: 16px;">
+            <h3 style="margin-bottom: 16px;">Holdings Breakdown</h3>
+            <div id="holdings-list"><div class="loading">Loading...</div></div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { supabase, requireAuth, getProfile } from './js/supabase.js';
+        import { CONFIG } from './js/config.js';
+        import { getPrices } from './js/prices.js';
+        import { getPool } from './js/pool.js';
+        import { fmtUsdt, fmtCoin } from './js/format.js';
+        import { injectHeader } from './js/guard.js';
+
+        injectHeader();
+        const session = await requireAuth();
+        if (!session) throw new Error('Not authed');
+
+        const profile = await getProfile();
+        if (!profile) { window.location.href = 'index.html'; throw new Error('No profile'); }
+
+        const prices = await getPrices(true);
+        const pool = await getPool();
+
+        const totalUsdt = Number(profile.usdt_balance || 0);
+        document.getElementById('total-value').innerHTML = `${fmtUsdt(totalUsdt)}<span class="currency">USDT</span>`;
+
+        const sharePct = pool.total_usdt > 0 ? (totalUsdt / pool.total_usdt) * 100 : 0;
+        document.getElementById('share-sub').textContent = `You own ${sharePct.toFixed(3)}% of the ${fmtUsdt(pool.total_usdt)} USDT pool`;
+
+        const { data: holdings } = await supabase.from('holdings').select('*').eq('user_id', session.user.id);
+        const el = document.getElementById('holdings-list');
+
+        if (!holdings || !holdings.length) {
+            el.innerHTML = '<div class="empty" style="padding: 24px;"><p>No holdings yet.</p></div>';
+        } else {
+            const totalUsdtHoldings = holdings.reduce((sum, h) => {
+                const price = h.coin === 'doge' ? prices.doge : h.coin === 'btc' ? prices.btc : 1;
+                return sum + Number(h.amount) * price;
+            }, 0);
+            
+            el.innerHTML = holdings.map(h => {
+                const price = h.coin === 'doge' ? prices.doge : h.coin === 'btc' ? prices.btc : 1;
+                const usdtValue = Number(h.amount) * price;
+                const pct = totalUsdtHoldings > 0 ? (usdtValue / totalUsdtHoldings) * 100 : 0;
+                return `<div class="flex-between" style="padding: 12px 0; border-bottom: 1px solid var(--border);">
+                    <div>
+                        <div style="font-weight: 600;">${CONFIG.COIN_NAMES[h.coin]}</div>
+                        <div class="text-2" style="font-size: 0.8rem;">${fmtCoin(h.coin, h.amount)} ${CONFIG.COIN_LABELS[h.coin]}</div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div class="mono" style="font-weight: 600;">${fmtUsdt(usdtValue)} USDT</div>
+                        <div class="text-2" style="font-size: 0.75rem;">${pct.toFixed(1)}%</div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+    </script>
+</body>
+</html>
