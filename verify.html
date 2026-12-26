@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verify | DOGEY</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%23C2A633'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Black,sans-serif' font-size='38' font-weight='900' fill='%23fff'%3E%C3%90%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .verify-wrap { max-width: 480px; margin: 0 auto; padding: 32px 16px 100px; }
+        .verify-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px 24px; }
+        .progress-ring { display: flex; flex-direction: column; align-items: center; padding: 32px 0; }
+        .ring-bg { width: 100px; height: 100px; border: 3px solid var(--border); border-radius: 50%; position: relative; margin-bottom: 20px; }
+        .ring-fill { position: absolute; inset: -3px; border: 3px solid var(--gold); border-radius: 50%; border-right-color: transparent; border-bottom-color: transparent; animation: spin 1.5s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .progress-pct { font-family: var(--mono); font-size: 1.6rem; font-weight: 700; color: var(--gold); }
+        .progress-note { color: var(--text-secondary); font-size: 0.9rem; margin-top: 8px; text-align: center; min-height: 20px; }
+    </style>
+</head>
+<body>
+    <header></header>
+    <main class="verify-wrap">
+        <!-- Step 1 -->
+        <div id="vs1" class="verify-card">
+            <h1 style="font-size: 1.5rem; margin-bottom: 6px;">Unlock your $10 bonus</h1>
+            <p class="text-2" style="margin-bottom: 24px; font-size: 0.9rem;">We just need a few quick details. This is not KYC — we never block you from the platform. It's just to make sure one person doesn't open 50 accounts.</p>
+
+            <div class="form-group">
+                <label for="v-name">Full name</label>
+                <input type="text" id="v-name" placeholder="Jane Doe" required>
+            </div>
+            <div class="form-group">
+                <label for="v-email">Email</label>
+                <input type="email" id="v-email" placeholder="you@example.com" required>
+            </div>
+            <div class="form-group">
+                <label for="v-phone">Phone number</label>
+                <input type="tel" id="v-phone" placeholder="+1 555 123 4567" required>
+            </div>
+
+            <button class="btn btn-primary btn-full btn-lg" id="verify-btn">Verify my account</button>
+            <div id="verify-error" class="error-msg hidden"></div>
+        </div>
+
+        <!-- Step 2 -->
+        <div id="vs2" class="verify-card hidden">
+            <h1 style="font-size: 1.5rem; margin-bottom: 6px;">Verifying your account…</h1>
+            <p class="text-2" style="font-size: 0.9rem;">Please don't close this page.</p>
+            <div class="progress-ring">
+                <div class="ring-bg"><div class="ring-fill"></div></div>
+                <div class="progress-pct" id="progress-pct">0%</div>
+                <div class="progress-note" id="progress-note">Checking your details…</div>
+            </div>
+        </div>
+
+        <!-- Step 3 -->
+        <div id="vs3" class="verify-card text-center hidden">
+            <div style="font-size: 3rem; color: var(--green); margin-bottom: 12px;">✓</div>
+            <h1 style="font-size: 1.5rem; margin-bottom: 8px;">$10.00 USDT credited</h1>
+            <p class="text-2" style="margin-bottom: 24px;">Your bonus is now in the pool, earning daily profits.</p>
+            <a href="home.html" class="btn btn-primary btn-full btn-lg">Go to dashboard</a>
+        </div>
+    </main>
+
+    <script type="module">
+        import { supabase, requireAuth, getProfile } from './js/supabase.js';
+        import { CONFIG } from './js/config.js';
+        import { injectHeader } from './js/guard.js';
+        import { toast } from './js/ui.js';
+
+        injectHeader();
+        const session = await requireAuth();
+        if (!session) throw new Error('Not authed');
+
+        const profile = await getProfile();
+        if (!profile) { window.location.href = 'index.html'; throw new Error(); }
+
+        // Already credited?
+        if (profile.welcome_bonus_status === 'credited') {
+            document.getElementById('vs1').classList.add('hidden');
+            document.getElementById('vs3').classList.remove('hidden');
+            throw new Error('Already credited');
+        }
+
+        const nameInput = document.getElementById('v-name');
+        const emailInput = document.getElementById('v-email');
+        const phoneInput = document.getElementById('v-phone');
+        nameInput.value = profile.display_name || '';
+        emailInput.value = session.user.email || '';
+        phoneInput.value = profile.phone || '';
+
+        document.getElementById('verify-btn').onclick = async () => {
+            const name = nameInput.value.trim();
+            const email = emailInput.value.trim();
+            const phone = phoneInput.value.trim();
+            const errEl = document.getElementById('verify-error');
+            errEl.classList.add('hidden');
+
+            if (!name || !email || !phone) {
+                errEl.textContent = 'Please fill in all fields.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            // Update profile + start verify
+            const { error } = await supabase.from('profiles').update({
+                display_name: name,
+                phone: phone,
+                verify_started_at: new Date().toISOString(),
+                welcome_bonus_status: 'verifying'
+            }).eq('id', session.user.id);
+            if (error) {
+                errEl.textContent = error.message;
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            document.getElementById('vs1').classList.add('hidden');
+            document.getElementById('vs2').classList.remove('hidden');
+            startProgress();
+        };
+
+        function startProgress() {
+            const start = Date.now();
+            const notes = [
+                'Checking your details…',
+                'Creating your pool share…',
+                'Preparing your welcome bonus…',
+                'Almost there…'
+            ];
+            const duration = CONFIG.WELCOME_VERIFY_DELAY_SEC * 1000;
+
+            const iv = setInterval(async () => {
+                const elapsed = Date.now() - start;
+                const pct = Math.min(100, Math.floor((elapsed / duration) * 100));
+                document.getElementById('progress-pct').textContent = `${pct}%`;
+                const noteIdx = Math.min(notes.length - 1, Math.floor((pct / 100) * notes.length));
+                document.getElementById('progress-note').textContent = notes[noteIdx];
+
+                if (elapsed >= duration) {
+                    clearInterval(iv);
+                    await creditBonus();
+                }
+            }, 500);
+        }
+
+        async function creditBonus() {
+            try {
+                const bonus = CONFIG.WELCOME_BONUS_USDT;
+                const { data: prof } = await supabase.from('profiles').select('usdt_balance').eq('id', session.user.id).single();
+                const newBal = Number(prof.usdt_balance || 0) + bonus;
+
+                await supabase.from('profiles').update({
+                    usdt_balance: newBal,
+                    welcome_bonus_status: 'credited',
+                    verified_at: new Date().toISOString()
+                }).eq('id', session.user.id);
+
+                await supabase.from('transactions').insert({
+                    user_id: session.user.id,
+                    type: 'welcome_bonus',
+                    coin: 'usdt',
+                    amount: bonus,
+                    usdt_value: bonus,
+                    status: 'completed',
+                    resolved_at: new Date().toISOString()
+                });
+
+                // Update holdings (add to usdt)
+                const { data: holdings } = await supabase.from('holdings').select('*').eq('user_id', session.user.id).eq('coin', 'usdt').maybeSingle();
+                if (holdings) {
+                    await supabase.from('holdings').update({ amount: Number(holdings.amount) + bonus }).eq('id', holdings.id);
+                } else {
+                    await supabase.from('holdings').insert({ user_id: session.user.id, coin: 'usdt', amount: bonus });
+                }
+
+                document.getElementById('vs2').classList.add('hidden');
+                document.getElementById('vs3').classList.remove('hidden');
+            } catch (e) {
+                console.error(e);
+                document.getElementById('progress-note').textContent = 'Something went wrong. Please refresh.';
+            }
+        }
+    </script>
+</body>
+</html>
