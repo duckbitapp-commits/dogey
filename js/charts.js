@@ -22,7 +22,6 @@ export async function renderCandles(container, symbol, interval = '1h') {
     const pair = CONFIG.KRAKEN_PAIRS[symbol];
     if (!pair) throw new Error(`Unknown symbol: ${symbol}`);
 
-    // Kraken OHLC interval minutes
     const map = { '1m': 1, '5m': 5, '15m': 15, '1h': 60, '4h': 240, '1d': 1440 };
     const mins = map[interval] || 60;
 
@@ -34,7 +33,6 @@ export async function renderCandles(container, symbol, interval = '1h') {
     const key = Object.keys(data.result).find(k => k !== 'last');
     const rows = data.result[key] || [];
 
-    // Kraken OHLC: [time, open, high, low, close, vwap, volume, count]
     const candles = rows.map(r => ({
         time: Math.floor(r[0]),
         open: parseFloat(r[1]),
@@ -43,10 +41,9 @@ export async function renderCandles(container, symbol, interval = '1h') {
         close: parseFloat(r[4])
     }));
 
-    // Render
     const chart = LightweightCharts.createChart(container, {
         width: container.clientWidth,
-        height: container.clientHeight || 300,
+        height: container.clientHeight || 220,
         layout: {
             background: { color: '#1E2329' },
             textColor: '#848E9C',
@@ -57,7 +54,19 @@ export async function renderCandles(container, symbol, interval = '1h') {
             horzLines: { color: '#2B3139' }
         },
         rightPriceScale: { borderColor: '#2B3139' },
-        timeScale: { borderColor: '#2B3139', timeVisible: true, secondsVisible: false }
+        timeScale: { borderColor: '#2B3139', timeVisible: true, secondsVisible: false },
+        // Disable touch/mouse interaction to prevent page scroll hijack on mobile
+        handleScroll: {
+            mouseWheel: false,
+            pressedMouseMove: false,
+            horzTouchDrag: false,
+            vertTouchDrag: false
+        },
+        handleScale: {
+            axisPressedMouseMove: false,
+            mouseWheel: false,
+            pinch: false
+        }
     });
 
     const series = chart.addCandlestickSeries({
@@ -70,7 +79,6 @@ export async function renderCandles(container, symbol, interval = '1h') {
     });
     series.setData(candles);
 
-    // Volume histogram
     const volumeSeries = chart.addHistogramSeries({
         priceFormat: { type: 'volume' },
         priceScaleId: '',
@@ -84,7 +92,6 @@ export async function renderCandles(container, symbol, interval = '1h') {
 
     chart.timeScale().fitContent();
 
-    // Resize handling
     const onResize = () => {
         chart.applyOptions({ width: container.clientWidth });
     };
@@ -94,9 +101,7 @@ export async function renderCandles(container, symbol, interval = '1h') {
         chart,
         series,
         volumeSeries,
-        update: (candle) => {
-            series.update(candle);
-        },
+        update: (candle) => series.update(candle),
         destroy: () => {
             window.removeEventListener('resize', onResize);
             chart.remove();
