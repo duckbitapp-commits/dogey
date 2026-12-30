@@ -63,19 +63,17 @@
     </main>
 
     <script type="module">
-        import { supabase, requireAuth, getProfile } from './js/supabase.js';
+        import { supabase, requireAuth, getProfile, rpcClaimWelcomeBonus } from './js/supabase.js';
         import { CONFIG } from './js/config.js';
         import { injectHeader } from './js/guard.js';
-        import { toast } from './js/ui.js';
 
-        injectHeader();
+        await injectHeader();
         const session = await requireAuth();
         if (!session) throw new Error('Not authed');
 
         const profile = await getProfile();
         if (!profile) { window.location.href = 'index.html'; throw new Error(); }
 
-        // Already credited?
         if (profile.welcome_bonus_status === 'credited') {
             document.getElementById('vs1').classList.add('hidden');
             document.getElementById('vs3').classList.remove('hidden');
@@ -102,7 +100,6 @@
                 return;
             }
 
-            // Update profile + start verify
             const { error } = await supabase.from('profiles').update({
                 display_name: name,
                 phone: phone,
@@ -146,34 +143,8 @@
 
         async function creditBonus() {
             try {
-                const bonus = CONFIG.WELCOME_BONUS_USDT;
-                const { data: prof } = await supabase.from('profiles').select('usdt_balance').eq('id', session.user.id).single();
-                const newBal = Number(prof.usdt_balance || 0) + bonus;
-
-                await supabase.from('profiles').update({
-                    usdt_balance: newBal,
-                    welcome_bonus_status: 'credited',
-                    verified_at: new Date().toISOString()
-                }).eq('id', session.user.id);
-
-                await supabase.from('transactions').insert({
-                    user_id: session.user.id,
-                    type: 'welcome_bonus',
-                    coin: 'usdt',
-                    amount: bonus,
-                    usdt_value: bonus,
-                    status: 'completed',
-                    resolved_at: new Date().toISOString()
-                });
-
-                // Update holdings (add to usdt)
-                const { data: holdings } = await supabase.from('holdings').select('*').eq('user_id', session.user.id).eq('coin', 'usdt').maybeSingle();
-                if (holdings) {
-                    await supabase.from('holdings').update({ amount: Number(holdings.amount) + bonus }).eq('id', holdings.id);
-                } else {
-                    await supabase.from('holdings').insert({ user_id: session.user.id, coin: 'usdt', amount: bonus });
-                }
-
+                const result = await rpcClaimWelcomeBonus();
+                if (!result?.success) throw new Error(result?.error || 'Claim failed');
                 document.getElementById('vs2').classList.add('hidden');
                 document.getElementById('vs3').classList.remove('hidden');
             } catch (e) {
