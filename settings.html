@@ -29,10 +29,10 @@
             <h3 style="margin-bottom: 8px;">Account & Security</h3>
             <p class="text-2" style="font-size: 0.9rem; margin-bottom: 16px;">
                 Need to change your email or password? Email our support team at
-                <a href="mailto:support@dogey.xyz" style="color: var(--gold);">support@dogey.xyz</a>
+                <a href="mailto:dogeyplatform@gmail.com" style="color: var(--gold);">dogeyplatform@gmail.com</a>
                 and we'll get it sorted.
             </p>
-            <a href="mailto:support@dogey.xyz" class="btn btn-secondary btn-full">Email support</a>
+            <a href="mailto:dogeyplatform@gmail.com" class="btn btn-secondary btn-full">Email support</a>
         </div>
     </main>
 
@@ -41,7 +41,7 @@
         import { injectHeader } from './js/guard.js';
         import { toast } from './js/ui.js';
 
-        injectHeader();
+        await injectHeader();
         const session = await requireAuth();
         if (!session) throw new Error('Not authed');
 
