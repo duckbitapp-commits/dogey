@@ -34,7 +34,7 @@
                     <input type="number" id="wd-amount" placeholder="1000" min="1000" step="1" inputmode="decimal">
                     <span class="suffix">USDT</span>
                 </div>
-                <p class="text-2" style="font-size: 0.75rem; margin-top: 4px;">Minimum: 1,000 USDT · Fee: 0.5%</p>
+                <p class="text-2" style="font-size: 0.75rem; margin-top: 4px;">Minimum: 1,000 USDT · Fee: 0.5% (added on top)</p>
             </div>
 
             <div class="form-group">
@@ -78,23 +78,23 @@
     </main>
 
     <script type="module">
-        import { supabase, requireAuth, getProfile } from './js/supabase.js';
+        import { supabase, requireAuth, getProfile, rpcSubmitWithdrawal } from './js/supabase.js';
         import { CONFIG } from './js/config.js';
         import { getPrices } from './js/prices.js';
         import { usdtToCoinWithdraw, fmtCoin, fmtUsdt, calculateWithdrawFee, calculateWithdrawTotal } from './js/format.js';
         import { injectHeader } from './js/guard.js';
+        import { toast } from './js/ui.js';
 
-        injectHeader();
+        await injectHeader();
         const session = await requireAuth();
         if (!session) throw new Error('Not authed');
 
         const profile = await getProfile();
-        const balance = Number(profile.usdt_balance || 0);
+        let balance = Number(profile.usdt_balance || 0);
 
         if (balance < CONFIG.WITHDRAW_MIN_USDT) {
             document.getElementById('threshold-locked').classList.remove('hidden');
             document.getElementById('locked-balance').textContent = fmtUsdt(balance);
-            document.getElementById('withdraw-form').classList.add('hidden');
         } else {
             document.getElementById('withdraw-form').classList.remove('hidden');
             document.getElementById('available-balance').textContent = `${fmtUsdt(balance)} USDT`;
@@ -172,26 +172,12 @@
                 const price = selectedCoin === 'doge' ? prices.doge : prices.btc;
                 const coinAmount = usdtToCoinWithdraw(amount, price, selectedCoin);
 
-                // Insert pending withdrawal
-                const { error: txError } = await supabase.from('transactions').insert({
-                    user_id: session.user.id,
-                    type: 'withdraw',
-                    coin: selectedCoin,
-                    amount: coinAmount,
-                    usdt_value: amount,
-                    fee_usdt: fee,
-                    status: 'pending',
-                    address: address
-                });
-                if (txError) throw txError;
+                const result = await rpcSubmitWithdrawal(selectedCoin, coinAmount, amount, fee, address);
+                if (!result?.success) {
+                    throw new Error(result?.error || 'Withdrawal request failed.');
+                }
 
-                // Deduct balance immediately
-                const { error: balError } = await supabase
-                    .from('profiles')
-                    .update({ usdt_balance: balance - total })
-                    .eq('id', session.user.id);
-                if (balError) throw balError;
-
+                toast('Withdrawal requested.');
                 window.location.href = 'transactions.html';
             } catch (e) {
                 errEl.textContent = e.message || 'Withdrawal request failed.';
