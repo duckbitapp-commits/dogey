@@ -7,12 +7,12 @@
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%23C2A633'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Black,sans-serif' font-size='38' font-weight='900' fill='%23fff'%3E%C3%90%3C/text%3E%3C/svg%3E">
     <link rel="stylesheet" href="css/style.css">
     <style>
-        .pool-summary { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
+        .pool-summary { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
         @media (min-width: 600px) { .pool-summary { grid-template-columns: repeat(4, 1fr); } }
-        .pool-stat { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
-        .pool-stat .v { font-family: var(--mono); font-size: 1.4rem; font-weight: 700; }
-        .pool-stat .l { font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px; }
-        #pool-chart { width: 100%; height: 260px; }
+        .pool-stat { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+        .pool-stat .v { font-family: var(--mono); font-size: 1.3rem; font-weight: 700; }
+        .pool-stat .l { font-size: 0.7rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px; }
+        #pool-chart { width: 100%; height: 200px; touch-action: pan-y; }
         .trade-row {
             display: flex;
             align-items: center;
@@ -45,7 +45,7 @@
     <header></header>
     <main class="container" style="padding: 24px 16px 100px;">
         <h1 style="font-size: 1.8rem; margin-bottom: 4px;">DOGEY Pool</h1>
-        <p class="text-2" style="margin-bottom: 24px;">The pool grows every day. Everyone shares the profit.</p>
+        <p class="text-2" style="margin-bottom: 20px;">The pool grows every day. Everyone shares the profit.</p>
 
         <div class="pool-summary" id="pool-summary">
             <div class="pool-stat"><div class="v" id="s-total">—</div><div class="l">Total Pool (USDT)</div></div>
@@ -54,8 +54,8 @@
             <div class="pool-stat"><div class="v" id="s-profitable">—</div><div class="l">Profitable Days</div></div>
         </div>
 
-        <div class="card" style="margin-bottom: 24px;">
-            <h3 style="margin-bottom: 16px;">Pool Growth — 28 Days</h3>
+        <div class="card" style="margin-bottom: 20px;">
+            <h3 style="margin-bottom: 12px;">Pool Growth — 28 Days</h3>
             <div id="pool-chart"><div class="loading" id="chart-loading">Loading chart...</div></div>
         </div>
 
@@ -78,7 +78,6 @@
         await injectHeader();
         await requireAuth();
 
-        // --- Pool summary ---
         const pool = await getPool();
         const history = await getPoolHistory(28);
         const profitable = history.filter(h => h.growth_pct > 0).length;
@@ -90,21 +89,29 @@
         todayEl.style.color = pool.today_growth_pct >= 0 ? 'var(--green)' : 'var(--red)';
         document.getElementById('s-profitable').textContent = `${profitable}/${history.length}`;
 
-        // --- Load LightweightCharts dynamically, then render ---
         await loadLWC();
         const chartContainer = document.getElementById('pool-chart');
         chartContainer.innerHTML = '';
-        chartContainer.style.height = '260px';
+        chartContainer.style.height = '200px';
 
         const chart = LightweightCharts.createChart(chartContainer, {
             width: chartContainer.clientWidth,
-            height: 260,
+            height: 200,
             layout: { background: { color: '#1E2329' }, textColor: '#848E9C' },
             grid: { vertLines: { color: '#2B3139' }, horzLines: { color: '#2B3139' } },
             rightPriceScale: { borderColor: '#2B3139' },
             timeScale: { borderColor: '#2B3139' },
-            handleScroll: { mouseWheel: false, pressedMouseMove: false },
-            handleScale: { axisPressedMouseMove: false }
+            handleScroll: {
+                mouseWheel: false,
+                pressedMouseMove: false,
+                horzTouchDrag: false,
+                vertTouchDrag: false
+            },
+            handleScale: {
+                axisPressedMouseMove: false,
+                mouseWheel: false,
+                pinch: false
+            }
         });
         const series = chart.addAreaSeries({
             lineColor: '#C2A633',
@@ -119,7 +126,6 @@
             chart.applyOptions({ width: chartContainer.clientWidth });
         });
 
-        // --- Trades (smart UX: show 6, expandable) ---
         const trades = await getRecentTrades(50);
         const tradesEl = document.getElementById('trades-list');
         const summaryEl = document.getElementById('trades-summary');
@@ -164,7 +170,6 @@
             }
         }
 
-        // --- LWC loader (shared) ---
         async function loadLWC() {
             if (window.LightweightCharts) return;
             await new Promise((resolve, reject) => {
