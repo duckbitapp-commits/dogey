@@ -70,9 +70,10 @@
                 </div>
             </div>
 
-            <a id="open-wallet-btn" href="#" class="btn btn-secondary btn-full" style="margin-bottom: 12px;">Open in Wallet App</a>
+            <a id="open-wallet-btn" href="#" class="btn btn-secondary btn-full" style="margin-bottom: 8px;" target="_blank" rel="noopener">Open in Wallet App</a>
+            <p class="text-2" style="font-size: 0.75rem; text-align: center; margin-bottom: 16px;">If your wallet app doesn't open, copy the address and send manually.</p>
 
-            <div class="form-group" style="margin-top: 16px;">
+            <div class="form-group" style="margin-top: 8px;">
                 <label for="tx-hash">Transaction Hash (optional — speeds up confirmation)</label>
                 <input type="text" id="tx-hash" placeholder="Paste TxID here if you have it" autocomplete="off">
             </div>
@@ -94,14 +95,14 @@
     </main>
 
     <script type="module">
-        import { supabase, requireAuth } from './js/supabase.js';
+        import { supabase, requireAuth, rpcSubmitDeposit } from './js/supabase.js';
         import { CONFIG } from './js/config.js';
         import { getPrices } from './js/prices.js';
         import { usdtToCoinDeposit, fmtCoin, fmtUsdt } from './js/format.js';
         import { toast, copy } from './js/ui.js';
         import { injectHeader } from './js/guard.js';
 
-        injectHeader();
+        await injectHeader();
         const session = await requireAuth();
         if (!session) throw new Error('Not authed');
 
@@ -111,12 +112,10 @@
         let coinAmount = 0;
         let settings = null;
 
-        // Load prices + settings
         prices = await getPrices(true);
         const { data: settingsData } = await supabase.from('settings').select('*').eq('id', 1).single();
         settings = settingsData;
 
-        // Coin chips
         document.querySelectorAll('#coin-chips .chip').forEach(chip => {
             chip.onclick = () => {
                 document.querySelectorAll('#coin-chips .chip').forEach(c => c.classList.remove('active'));
@@ -126,7 +125,6 @@
             };
         });
 
-        // Input
         const amountInput = document.getElementById('usdt-amount');
         amountInput.oninput = updatePreview;
 
@@ -144,7 +142,6 @@
             document.getElementById('continue-btn').disabled = false;
         }
 
-        // Continue → step 2
         document.getElementById('continue-btn').onclick = () => {
             if (usdtAmount < 1) {
                 showError('Minimum deposit is 1 USDT');
@@ -168,8 +165,14 @@
             document.getElementById('send-usdt-equiv').textContent = `≈ ${fmtUsdt(usdtAmount)} USDT`;
             document.getElementById('wallet-address').value = wallet;
             document.getElementById('qr-img').src = qr;
-            const uri = selectedCoin === 'doge' ? `dogecoin:${wallet}?amount=${coinAmount}` : `bitcoin:${wallet}?amount=${coinAmount}`;
-            document.getElementById('open-wallet-btn').href = uri;
+
+            // Deep links — use custom schemes that Trust Wallet & Exodus understand
+            const uri = selectedCoin === 'doge'
+                ? `dogecoin://${wallet}?amount=${coinAmount}`
+                : `bitcoin:${wallet}?amount=${coinAmount}`;
+            const openBtn = document.getElementById('open-wallet-btn');
+            openBtn.href = uri;
+            openBtn.textContent = selectedCoin === 'doge' ? 'Open in DOGE Wallet' : 'Open in BTC Wallet';
 
             document.getElementById('step-1').classList.add('hidden');
             document.getElementById('step-2').classList.remove('hidden');
@@ -183,32 +186,28 @@
         document.getElementById('back-btn').onclick = () => {
             document.getElementById('step-2').classList.add('hidden');
             document.getElementById('step-1').classList.remove('hidden');
+            document.getElementById('error-2').classList.add('hidden');
             window.scrollTo(0, 0);
         };
 
-        // Submit → creates pending deposit
         document.getElementById('submit-btn').onclick = async () => {
             const btn = document.getElementById('submit-btn');
+            const errEl2 = document.getElementById('error-2');
+            errEl2.classList.add('hidden');
             btn.disabled = true;
             btn.textContent = 'Submitting...';
             try {
                 const txHash = document.getElementById('tx-hash').value.trim() || null;
-                const { error } = await supabase.from('transactions').insert({
-                    user_id: session.user.id,
-                    type: 'deposit',
-                    coin: selectedCoin,
-                    amount: coinAmount,
-                    usdt_value: usdtAmount,
-                    fee_usdt: 0,
-                    status: 'pending',
-                    tx_hash: txHash
-                });
-                if (error) throw error;
+                const result = await rpcSubmitDeposit(selectedCoin, coinAmount, usdtAmount, txHash);
+                if (!result?.success) {
+                    throw new Error(result?.error || 'Could not submit deposit.');
+                }
                 document.getElementById('step-2').classList.add('hidden');
                 document.getElementById('step-3').classList.remove('hidden');
                 window.scrollTo(0, 0);
             } catch (e) {
-                showError(e.message || 'Could not submit deposit.');
+                errEl2.textContent = e.message || 'Could not submit deposit.';
+                errEl2.classList.remove('hidden');
                 btn.disabled = false;
                 btn.textContent = "I've sent it";
             }
