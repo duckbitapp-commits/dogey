@@ -538,3 +538,123 @@ h1, h2, h3, h4, h5, h6 { line-height: 1.2; font-weight: 600; }
     .btn { padding: 10px 16px; font-size: 0.9rem; }
     .btn-lg { padding: 14px 20px; font-size: 0.95rem; }
 }
+
+/* ============================================================
+   BOTTOM NAV + GLOBAL UX ADDITIONS
+   ============================================================ */
+
+/* Extra bottom padding on pages with bottom nav */
+body.has-bottom-nav {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Bottom nav bar */
+.bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: calc(68px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: rgba(30, 35, 41, 0.94);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    z-index: 95;
+    padding-left: 4px;
+    padding-right: 4px;
+}
+
+.bottom-nav-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: var(--text-muted);
+    font-size: 0.65rem;
+    font-weight: 500;
+    padding: 6px 0;
+    transition: color 0.2s var(--ease);
+    position: relative;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.bottom-nav-item svg {
+    width: 22px;
+    height: 22px;
+    stroke-width: 2;
+}
+
+.bottom-nav-item.active {
+    color: var(--gold);
+}
+
+.bottom-nav-item.active::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 24px;
+    height: 2px;
+    background: var(--gold);
+    border-radius: 2px;
+}
+
+/* Center elevated Pool button */
+.bottom-nav-center {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.bottom-nav-center-inner {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: -26px;
+    box-shadow: 0 6px 20px rgba(194, 166, 51, 0.45), 0 0 0 4px var(--bg);
+    transition: transform 0.2s var(--ease);
+    color: #000;
+    font-family: 'Arial Black', Arial, sans-serif;
+    font-weight: 900;
+    font-size: 1.5rem;
+    line-height: 1;
+}
+
+.bottom-nav-center:active .bottom-nav-center-inner {
+    transform: scale(0.94);
+}
+
+.bottom-nav-center-label {
+    position: absolute;
+    bottom: 6px;
+    font-size: 0.65rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.3px;
+}
+
+.bottom-nav-center.active .bottom-nav-center-label {
+    color: var(--gold);
+}
+
+/* Hide bottom nav on very small heights (landscape phones) */
+@media (max-height: 450px) {
+    .bottom-nav { display: none; }
+    body.has-bottom-nav { padding-bottom: 16px; }
+}
