@@ -7,16 +7,15 @@
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%23C2A633'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Black,sans-serif' font-size='38' font-weight='900' fill='%23fff'%3E%C3%90%3C/text%3E%3C/svg%3E">
     <link rel="stylesheet" href="css/style.css">
     <style>
-        .chart-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
-        .chart-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; gap: 8px; flex-wrap: wrap; }
-        .chart-head .pair { font-weight: 700; font-size: 1.05rem; }
-        .chart-head .price { font-family: var(--mono); font-size: 1.15rem; font-weight: 600; margin-top: 2px; }
+        .chart-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 16px; }
+        .chart-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; gap: 8px; flex-wrap: wrap; }
+        .chart-head .pair { font-weight: 700; font-size: 1rem; }
+        .chart-head .price { font-family: var(--mono); font-size: 1.1rem; font-weight: 600; margin-top: 2px; }
         .chart-head .change { font-family: var(--mono); font-size: 0.8rem; min-height: 1em; }
-        .chart-container { width: 100%; height: 300px; }
+        .chart-container { width: 100%; height: 220px; touch-action: pan-y; }
         .range-row { display: flex; gap: 4px; flex-wrap: wrap; }
         .range-btn { padding: 5px 11px; font-size: 0.75rem; border-radius: 4px; background: var(--bg-input); color: var(--text-secondary); font-weight: 600; border: 1px solid transparent; }
         .range-btn.active { background: var(--gold); color: #000; }
-        .chart-hint { font-size: 0.72rem; color: var(--text-muted); text-align: center; margin-top: 8px; }
         .market-summary {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -65,7 +64,6 @@
                 </div>
             </div>
             <div class="chart-container" id="doge-chart"></div>
-            <div class="chart-hint">Swipe the page to scroll · pinch to zoom the chart</div>
         </div>
 
         <div class="chart-card">
@@ -83,7 +81,6 @@
                 </div>
             </div>
             <div class="chart-container" id="btc-chart"></div>
-            <div class="chart-hint">Swipe the page to scroll · pinch to zoom the chart</div>
         </div>
     </main>
 
