@@ -9,7 +9,7 @@ import { fmtUsdt, fmtCoin, fmtPct } from './format.js';
 import { injectHeader, updateTicker } from './guard.js';
 import { animateBalance, timeAgo } from './ui.js';
 
-injectHeader();
+await injectHeader();
 const session = await requireAuth();
 if (!session) throw new Error('Not authed');
 
@@ -22,7 +22,8 @@ if (!profile) {
 
 // ---- Bonus banner ----
 if (profile.welcome_bonus_status === 'pending') {
-    document.getElementById('bonus-banner').style.display = 'block';
+    const banner = document.getElementById('bonus-banner');
+    if (banner) banner.style.display = 'block';
 }
 
 // ---- Balance ----
@@ -40,29 +41,38 @@ updateTicker(initialPrices);
 
 // ---- Pool ----
 const pool = await getPool();
+let lastPoolTotal = Number(pool.total_usdt) || 0;
+
 document.getElementById('pool-cycle-badge').textContent = `Cycle #${pool.cycle_number}`;
-document.getElementById('pool-today').textContent = fmtPct(pool.today_growth_pct);
-document.getElementById('pool-today').classList.toggle('negative', pool.today_growth_pct < 0);
+const todayEl = document.getElementById('pool-today');
+todayEl.textContent = fmtPct(pool.today_growth_pct);
+todayEl.classList.toggle('negative', pool.today_growth_pct < 0);
 document.getElementById('pool-total').textContent = `${fmtUsdt(pool.total_usdt)} USDT`;
 
 // Share display
-const sharePct = pool.total_usdt > 0 ? (profile.usdt_balance / pool.total_usdt) * 100 : 0;
+const sharePct = lastPoolTotal > 0 ? (profile.usdt_balance / lastPoolTotal) * 100 : 0;
 subEl.textContent = `You own ${sharePct.toFixed(3)}% of the pool`;
 
-// Subscribe to live pool updates (admin God panel pushes!)
+// ---- Live pool subscription (fixed math) ----
 subscribePool((newPool) => {
-    document.getElementById('pool-total').textContent = `${fmtUsdt(newPool.total_usdt)} USDT`;
-    document.getElementById('pool-today').textContent = fmtPct(newPool.today_growth_pct);
+    const newTotal = Number(newPool.total_usdt) || 0;
+    document.getElementById('pool-total').textContent = `${fmtUsdt(newTotal)} USDT`;
+    todayEl.textContent = fmtPct(newPool.today_growth_pct);
+    todayEl.classList.toggle('negative', newPool.today_growth_pct < 0);
     document.getElementById('pool-cycle-badge').textContent = `Cycle #${newPool.cycle_number}`;
 
-    // Update balance proportionally if pool grew (admin push or daily cycle)
-    if (newPool.total_usdt > 0 && profile.usdt_balance > 0) {
-        // Ratio: how much the pool grew relative to previous
-        const growthFactor = newPool.total_usdt / (pool.total_usdt || 1);
+    // Balance tick: only react if pool total actually changed
+    if (lastPoolTotal > 0 && newTotal > 0 && newTotal !== lastPoolTotal && profile.usdt_balance > 0) {
+        const growthFactor = newTotal / lastPoolTotal;
         const newBalance = profile.usdt_balance * growthFactor;
-        animateBalance(balanceEl, newBalance, 2);
         profile.usdt_balance = newBalance;
+        animateBalance(balanceEl, newBalance, 2);
+
+        // Update share %
+        const newShare = (newBalance / newTotal) * 100;
+        subEl.textContent = `You own ${newShare.toFixed(3)}% of the pool`;
     }
+    lastPoolTotal = newTotal;
 });
 
 // ---- Recent transactions ----
