@@ -8,28 +8,54 @@
     <link rel="stylesheet" href="css/style.css">
     <style>
         .chart-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
-        .chart-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; flex-wrap: wrap; }
+        .chart-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; gap: 8px; flex-wrap: wrap; }
         .chart-head .pair { font-weight: 700; font-size: 1.05rem; }
-        .chart-head .price { font-family: var(--mono); font-size: 1.1rem; font-weight: 600; }
-        .chart-head .change { font-family: var(--mono); font-size: 0.8rem; }
-        .chart-container { width: 100%; height: 320px; }
-        .range-row { display: flex; gap: 4px; }
-        .range-btn { padding: 4px 10px; font-size: 0.75rem; border-radius: 4px; background: var(--bg-input); color: var(--text-secondary); font-weight: 600; }
+        .chart-head .price { font-family: var(--mono); font-size: 1.15rem; font-weight: 600; margin-top: 2px; }
+        .chart-head .change { font-family: var(--mono); font-size: 0.8rem; min-height: 1em; }
+        .chart-container { width: 100%; height: 300px; }
+        .range-row { display: flex; gap: 4px; flex-wrap: wrap; }
+        .range-btn { padding: 5px 11px; font-size: 0.75rem; border-radius: 4px; background: var(--bg-input); color: var(--text-secondary); font-weight: 600; border: 1px solid transparent; }
         .range-btn.active { background: var(--gold); color: #000; }
+        .chart-hint { font-size: 0.72rem; color: var(--text-muted); text-align: center; margin-top: 8px; }
+        .market-summary {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .market-pill {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 12px 14px;
+        }
+        .market-pill .lbl { font-size: 0.68rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+        .market-pill .val { font-family: var(--mono); font-weight: 700; font-size: 1.05rem; margin-top: 4px; }
     </style>
 </head>
 <body>
     <header></header>
     <main class="container" style="padding: 24px 16px 100px;">
         <h1 style="font-size: 1.8rem; margin-bottom: 4px;">Live Charts</h1>
-        <p class="text-2" style="margin-bottom: 24px;">Real-time market data from Kraken.</p>
+        <p class="text-2" style="margin-bottom: 20px;">Real-time market data from Kraken.</p>
+
+        <div class="market-summary">
+            <div class="market-pill">
+                <div class="lbl">DOGE / USDT</div>
+                <div class="val" id="ms-doge">—</div>
+            </div>
+            <div class="market-pill">
+                <div class="lbl">BTC / USDT</div>
+                <div class="val" id="ms-btc">—</div>
+            </div>
+        </div>
 
         <div class="chart-card">
             <div class="chart-head">
                 <div>
                     <div class="pair">DOGE / USDT</div>
                     <div class="price" id="doge-price">—</div>
-                    <div class="change" id="doge-change">—</div>
+                    <div class="change" id="doge-change"></div>
                 </div>
                 <div class="range-row" id="doge-ranges">
                     <button class="range-btn" data-interval="15m">15m</button>
@@ -39,6 +65,7 @@
                 </div>
             </div>
             <div class="chart-container" id="doge-chart"></div>
+            <div class="chart-hint">Swipe the page to scroll · pinch to zoom the chart</div>
         </div>
 
         <div class="chart-card">
@@ -46,7 +73,7 @@
                 <div>
                     <div class="pair">BTC / USDT</div>
                     <div class="price" id="btc-price">—</div>
-                    <div class="change" id="btc-change">—</div>
+                    <div class="change" id="btc-change"></div>
                 </div>
                 <div class="range-row" id="btc-ranges">
                     <button class="range-btn" data-interval="15m">15m</button>
@@ -56,6 +83,7 @@
                 </div>
             </div>
             <div class="chart-container" id="btc-chart"></div>
+            <div class="chart-hint">Swipe the page to scroll · pinch to zoom the chart</div>
         </div>
     </main>
 
@@ -63,10 +91,10 @@
         import { requireAuth } from './js/supabase.js';
         import { getPrices, subscribePrices } from './js/prices.js';
         import { renderCandles } from './js/charts.js';
-        import { fmtPrice, fmtPct } from './js/format.js';
+        import { fmtPrice } from './js/format.js';
         import { injectHeader } from './js/guard.js';
 
-        injectHeader();
+        await injectHeader();
         await requireAuth();
 
         let dogeChart, btcChart;
@@ -84,7 +112,6 @@
             }
         }
 
-        // Range buttons
         document.querySelectorAll('#doge-ranges .range-btn').forEach(btn => {
             btn.onclick = () => {
                 document.querySelectorAll('#doge-ranges .range-btn').forEach(b => b.classList.remove('active'));
@@ -100,20 +127,22 @@
             };
         });
 
-        // Initial load
         loadChart('doge', '1h');
         loadChart('btc', '1h');
 
-        // Live price update
-        subscribePrices((prices) => {
-            document.getElementById('doge-price').textContent = fmtPrice(prices.doge);
-            document.getElementById('btc-price').textContent = fmtPrice(prices.btc);
-        }, 3000);
+        function updatePrices(prices) {
+            const dp = fmtPrice(prices.doge);
+            const bp = fmtPrice(prices.btc);
+            document.getElementById('doge-price').textContent = dp;
+            document.getElementById('btc-price').textContent = bp;
+            document.getElementById('ms-doge').textContent = dp;
+            document.getElementById('ms-btc').textContent = bp;
+        }
 
-        // Also update prices from ticker
-        const prices = await getPrices(true);
-        document.getElementById('doge-price').textContent = fmtPrice(prices.doge);
-        document.getElementById('btc-price').textContent = fmtPrice(prices.btc);
+        subscribePrices((prices) => updatePrices(prices), 3000);
+
+        const initialPrices = await getPrices(true);
+        updatePrices(initialPrices);
     </script>
 </body>
 </html>
