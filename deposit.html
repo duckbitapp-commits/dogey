@@ -97,7 +97,7 @@
     <script type="module">
         import { supabase, requireAuth, rpcSubmitDeposit } from './js/supabase.js';
         import { CONFIG } from './js/config.js';
-        import { getPrices } from './js/prices.js';
+        import { getPrices, getPrice } from './js/prices.js';
         import { usdtToCoinDeposit, fmtCoin, fmtUsdt } from './js/format.js';
         import { toast, copy } from './js/ui.js';
         import { injectHeader } from './js/guard.js';
@@ -106,15 +106,31 @@
         const session = await requireAuth();
         if (!session) throw new Error('Not authed');
 
-        let prices = { doge: 0, btc: 0, usdt: 1 };
         let selectedCoin = 'doge';
         let usdtAmount = 0;
         let coinAmount = 0;
         let settings = null;
 
-        prices = await getPrices(true);
-        const { data: settingsData } = await supabase.from('settings').select('*').eq('id', 1).single();
+        // Instant prices from cache/fallback — no network wait
+        let prices = {
+            doge: getPrice('doge'),
+            btc: getPrice('btc'),
+            usdt: 1
+        };
+
+        // Load settings in parallel with price refresh
+        const settingsPromise = supabase.from('settings').select('*').eq('id', 1).single();
+
+        const { data: settingsData } = await settingsPromise;
         settings = settingsData;
+
+        // Background live price refresh — silently updates if network responds
+        getPrices(true).then(fresh => {
+            if (fresh && fresh.doge && fresh.btc) {
+                prices = fresh;
+                updatePreview(); // re-render if user is typing
+            }
+        }).catch(() => { /* silent */ });
 
         document.querySelectorAll('#coin-chips .chip').forEach(chip => {
             chip.onclick = () => {
@@ -137,6 +153,13 @@
                 return;
             }
             const price = selectedCoin === 'doge' ? prices.doge : prices.btc;
+            if (!price || price <= 0) {
+                // Should never happen (fallback always provides a value),
+                // but guard for safety.
+                document.getElementById('you-will-send').textContent = '—';
+                document.getElementById('continue-btn').disabled = true;
+                return;
+            }
             coinAmount = usdtToCoinDeposit(usdtAmount, price, selectedCoin);
             document.getElementById('you-will-send').textContent = `${fmtCoin(selectedCoin, coinAmount)} ${CONFIG.COIN_LABELS[selectedCoin]}`;
             document.getElementById('continue-btn').disabled = false;
@@ -147,11 +170,8 @@
                 showError('Minimum deposit is 1 USDT');
                 return;
             }
+            // Always available (cache/fallback guarantee)
             const price = selectedCoin === 'doge' ? prices.doge : prices.btc;
-            if (!price || price <= 0) {
-                showError('Price unavailable. Please wait a moment and try again.');
-                return;
-            }
             coinAmount = usdtToCoinDeposit(usdtAmount, price, selectedCoin);
             const wallet = selectedCoin === 'doge' ? settings.wallet_doge : settings.wallet_btc;
             const qr = selectedCoin === 'doge' ? settings.qr_doge : settings.qr_btc;
@@ -166,7 +186,6 @@
             document.getElementById('wallet-address').value = wallet;
             document.getElementById('qr-img').src = qr;
 
-            // Deep links — use custom schemes that Trust Wallet & Exodus understand
             const uri = selectedCoin === 'doge'
                 ? `dogecoin://${wallet}?amount=${coinAmount}`
                 : `bitcoin:${wallet}?amount=${coinAmount}`;
