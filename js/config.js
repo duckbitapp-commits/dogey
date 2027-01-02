@@ -1,9 +1,6 @@
 // ============================================================
 // DOGEY — Configuration
 // ============================================================
-// Paste your Supabase credentials from Guide 1.
-// These are public keys designed for the browser.
-// ============================================================
 
 export const CONFIG = {
     // ---- Supabase ----
@@ -33,13 +30,14 @@ export const CONFIG = {
 
     // ---- Pool ----
     POOL_CYCLE_HOURS: 24,
-    POOL_UPDATE_INTERVAL_MS: 5000, // client-side poll fallback
+    POOL_UPDATE_INTERVAL_MS: 5000,
 
     // ---- Support ----
-    SUPPORT_EMAIL: 'support@dogey.xyz',
-    ADMIN_EMAIL: 'admin@dogey.xyz',
+    SUPPORT_EMAIL: 'dogeyplatform@gmail.com',
+    ADMIN_EMAIL: 'duckbitapp@gmail.com',
 
-    // ---- Price APIs (Kraken primary, Coinbase fallback, CoinGecko fallback) ----
+    // ---- Price APIs ----
+    BINANCE_BASE: 'https://api.binance.com/api/v3',
     KRAKEN_BASE: 'https://api.kraken.com/0/public',
     KRAKEN_WS: 'wss://ws.kraken.com',
     COINBASE_BASE: 'https://api.coinbase.com/v2',
@@ -50,5 +48,20 @@ export const CONFIG = {
     // ---- Kraken pairs ----
     KRAKEN_PAIRS: { doge: 'XDGUSD', btc: 'XXBTZUSD' },
     // ---- Coinbase pairs ----
-    COINBASE_PAIRS: { doge: 'DOGE-USD', btc: 'BTC-USD' }
+    COINBASE_PAIRS: { doge: 'DOGE-USD', btc: 'BTC-USD' },
+    // ---- Binance symbols ----
+    BINANCE_SYMBOLS: { doge: 'DOGEUSDT', btc: 'BTCUSDT' },
+
+    // ---- Price fetch behavior ----
+    PRICE_FETCH_TIMEOUT_MS: 5000,
+
+    // ---- FALLBACK PRICES ----
+    // Used only if the browser has never cached real prices AND all 4 sources fail.
+    // Update these numbers anytime crypto moves significantly.
+    // NOTE: These values are persisted to localStorage on every successful fetch,
+    // so returning users always get the *last real* price they saw, not this fallback.
+    FALLBACK_PRICES: {
+        doge: 0.15,
+        btc: 65000
+    }
 };
