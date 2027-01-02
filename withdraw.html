@@ -80,7 +80,7 @@
     <script type="module">
         import { supabase, requireAuth, getProfile, rpcSubmitWithdrawal } from './js/supabase.js';
         import { CONFIG } from './js/config.js';
-        import { getPrices } from './js/prices.js';
+        import { getPrices, getPrice } from './js/prices.js';
         import { usdtToCoinWithdraw, fmtCoin, fmtUsdt, calculateWithdrawFee, calculateWithdrawTotal } from './js/format.js';
         import { injectHeader } from './js/guard.js';
         import { toast } from './js/ui.js';
@@ -100,7 +100,21 @@
             document.getElementById('available-balance').textContent = `${fmtUsdt(balance)} USDT`;
         }
 
-        const prices = await getPrices(true);
+        // Instant prices from cache/fallback — no network wait
+        let prices = {
+            doge: getPrice('doge'),
+            btc: getPrice('btc'),
+            usdt: 1
+        };
+
+        // Background live price refresh
+        getPrices(true).then(fresh => {
+            if (fresh && fresh.doge && fresh.btc) {
+                prices = fresh;
+                updatePreview();
+            }
+        }).catch(() => { /* silent */ });
+
         let selectedCoin = 'doge';
 
         document.querySelectorAll('#wd-coin-chips .chip').forEach(chip => {
@@ -129,8 +143,12 @@
 
             if (amount > 0) {
                 const price = selectedCoin === 'doge' ? prices.doge : prices.btc;
-                const coinReceive = usdtToCoinWithdraw(amount, price, selectedCoin);
-                document.getElementById('you-receive').textContent = `${fmtCoin(selectedCoin, coinReceive)} ${CONFIG.COIN_LABELS[selectedCoin]}`;
+                if (price && price > 0) {
+                    const coinReceive = usdtToCoinWithdraw(amount, price, selectedCoin);
+                    document.getElementById('you-receive').textContent = `${fmtCoin(selectedCoin, coinReceive)} ${CONFIG.COIN_LABELS[selectedCoin]}`;
+                } else {
+                    document.getElementById('you-receive').textContent = '—';
+                }
                 document.getElementById('fee-amount').textContent = `${fmtUsdt(calculateWithdrawFee(amount))} USDT`;
                 document.getElementById('total-deducted').textContent = `${fmtUsdt(calculateWithdrawTotal(amount))} USDT`;
             } else {
