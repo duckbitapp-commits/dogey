@@ -58,8 +58,7 @@ export const CONFIG = {
     // ---- FALLBACK PRICES ----
     // Used only if the browser has never cached real prices AND all 4 sources fail.
     // Update these numbers anytime crypto moves significantly.
-    // NOTE: These values are persisted to localStorage on every successful fetch,
-    // so returning users always get the *last real* price they saw, not this fallback.
+    // Returning users always get the *last real* price from localStorage, not this fallback.
     FALLBACK_PRICES: {
         doge: 0.15,
         btc: 65000
