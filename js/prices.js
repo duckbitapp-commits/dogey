@@ -13,7 +13,6 @@ const CACHE_KEY = 'dogey_prices_v1';
 const CACHE_MS = 3000;
 const STORAGE_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24h
 
-// Seed from localStorage if available (and fresh enough)
 let cache = loadCacheFromStorage();
 
 function loadCacheFromStorage() {
@@ -54,8 +53,6 @@ function fallbackPrices() {
     };
 }
 
-// ---------- Fetchers (each returns { doge, btc }) or throws ----------
-
 async function fetchWithTimeout(url, ms = CONFIG.PRICE_FETCH_TIMEOUT_MS) {
     const controller = new AbortController();
     const t = setTimeout(() => controller.abort(), ms);
@@ -87,7 +84,6 @@ async function fetchKraken() {
     const url = `${CONFIG.KRAKEN_BASE}/Ticker?pair=${dPair},${bPair}`;
     const data = await fetchWithTimeout(url);
     if (data.error && data.error.length) throw new Error(data.error.join(', '));
-    // Kraken sometimes returns alternate key names — find by "c" property
     const resultKeys = Object.keys(data.result || {});
     let doge, btc;
     for (const k of resultKeys) {
@@ -118,7 +114,6 @@ async function fetchCoinGecko() {
     return { doge: Number(doge), btc: Number(btc), usdt: 1, source: 'coingecko' };
 }
 
-// Parallel fetch, first success wins. Order matters: Binance → Kraken → Coinbase → CoinGecko.
 async function fetchAllParallel() {
     const attempts = [
         fetchBinance().catch(e => { console.warn('[prices] Binance:', e.message); throw e; }),
@@ -130,28 +125,20 @@ async function fetchAllParallel() {
         const winner = await Promise.any(attempts);
         return winner;
     } catch (_) {
-        // All 4 failed
         throw new Error('All price sources failed');
     }
 }
 
-// ---------- Public API ----------
-
 export async function getPrices(force = false) {
-    // 1. If we have a fresh-enough cache (in-memory), return it
     if (!force && cache && cache.ts && (Date.now() - cache.ts) < CACHE_MS) {
         return cache;
     }
-
-    // 2. Kick off a fetch
     try {
         const result = await fetchAllParallel();
         cache = { ...result, ts: Date.now() };
         saveCacheToStorage(cache);
         return cache;
     } catch (e) {
-        // All sources failed.
-        // Return best available: in-memory cache → localStorage cache → fallback
         if (cache && cache.doge && cache.btc) return cache;
         const stored = loadCacheFromStorage();
         if (stored) { cache = stored; return cache; }
@@ -176,7 +163,6 @@ export function subscribePrices(callback, intervalMs = 5000) {
             callback(prices);
         } catch (e) {
             console.warn('[prices] poll error:', e.message);
-            // Still call callback with best available
             callback(cache || fallbackPrices());
         }
     };
@@ -184,8 +170,6 @@ export function subscribePrices(callback, intervalMs = 5000) {
     const id = setInterval(tick, intervalMs);
     return () => { stopped = true; clearInterval(id); };
 }
-
-// ---------- Convenience ----------
 
 export function usdtToDoge(usdt, dogePrice) {
     if (!dogePrice) return 0;
