@@ -17,6 +17,20 @@ async function loadLWC() {
     });
 }
 
+async function fetchWithTimeout(url, ms = 8000) {
+    const controller = new AbortController();
+    const t = setTimeout(() => controller.abort(), ms);
+    try {
+        const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(t);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+    } catch (e) {
+        clearTimeout(t);
+        throw e;
+    }
+}
+
 export async function renderCandles(container, symbol, interval = '1h') {
     await loadLWC();
     const pair = CONFIG.KRAKEN_PAIRS[symbol];
@@ -26,9 +40,17 @@ export async function renderCandles(container, symbol, interval = '1h') {
     const mins = map[interval] || 60;
 
     const url = `${CONFIG.KRAKEN_BASE}/OHLC?pair=${pair}&interval=${mins}`;
-    const res = await fetch(url);
-    const data = await res.json();
-    if (data.error && data.error.length) throw new Error(data.error.join(', '));
+    let data;
+    try {
+        data = await fetchWithTimeout(url);
+    } catch (e) {
+        showRetry(container, () => renderCandles(container, symbol, interval), e.message);
+        throw e;
+    }
+    if (data.error && data.error.length) {
+        showRetry(container, () => renderCandles(container, symbol, interval), data.error.join(', '));
+        throw new Error(data.error.join(', '));
+    }
 
     const key = Object.keys(data.result).find(k => k !== 'last');
     const rows = data.result[key] || [];
@@ -40,6 +62,8 @@ export async function renderCandles(container, symbol, interval = '1h') {
         low: parseFloat(r[3]),
         close: parseFloat(r[4])
     }));
+
+    container.innerHTML = '';
 
     const chart = LightweightCharts.createChart(container, {
         width: container.clientWidth,
@@ -55,7 +79,6 @@ export async function renderCandles(container, symbol, interval = '1h') {
         },
         rightPriceScale: { borderColor: '#2B3139' },
         timeScale: { borderColor: '#2B3139', timeVisible: true, secondsVisible: false },
-        // Disable touch/mouse interaction to prevent page scroll hijack on mobile
         handleScroll: {
             mouseWheel: false,
             pressedMouseMove: false,
@@ -92,9 +115,7 @@ export async function renderCandles(container, symbol, interval = '1h') {
 
     chart.timeScale().fitContent();
 
-    const onResize = () => {
-        chart.applyOptions({ width: container.clientWidth });
-    };
+    const onResize = () => chart.applyOptions({ width: container.clientWidth });
     window.addEventListener('resize', onResize);
 
     return {
@@ -109,13 +130,25 @@ export async function renderCandles(container, symbol, interval = '1h') {
     };
 }
 
+function showRetry(container, retryFn, msg) {
+    container.innerHTML = `
+        <div class="empty" style="padding: 32px 16px; text-align: center;">
+            <p style="color: var(--text-secondary); margin-bottom: 12px;">Chart could not load. ${msg ? `<br><span style="font-size:0.75rem; opacity:0.7;">${msg}</span>` : ''}</p>
+            <button class="btn btn-secondary btn-sm" type="button">↻ Retry</button>
+        </div>`;
+    const btn = container.querySelector('button');
+    if (btn) btn.onclick = () => {
+        container.innerHTML = '<div class="loading">Loading...</div>';
+        retryFn().catch(() => {});
+    };
+}
+
 export async function getOHLC(symbol, interval = '1h') {
     const pair = CONFIG.KRAKEN_PAIRS[symbol];
     const map = { '1m': 1, '5m': 5, '15m': 15, '1h': 60, '4h': 240, '1d': 1440 };
     const mins = map[interval] || 60;
     const url = `${CONFIG.KRAKEN_BASE}/OHLC?pair=${pair}&interval=${mins}`;
-    const res = await fetch(url);
-    const data = await res.json();
+    const data = await fetchWithTimeout(url);
     const key = Object.keys(data.result).find(k => k !== 'last');
     const rows = data.result[key] || [];
     return rows.map(r => ({
